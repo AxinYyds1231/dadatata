@@ -1,7 +1,7 @@
 (function() {
   window.DD = window.DD || {};
 
-  // ========== 用户系统 (KV 辅助) ==========
+  // ========== 用户系统 ==========
   DD.getCurrentUser = function() {
     try { return JSON.parse(localStorage.getItem("dadatata_current_user") || "null"); } 
     catch(e) { return null; }
@@ -26,13 +26,8 @@
     localStorage.setItem("dadatata_packs", JSON.stringify(packs)); 
   };
   
-  DD.getActiveId = function() { 
-    return localStorage.getItem("dadatata_active") || ""; 
-  };
-  
-  DD.setActiveId = function(id) { 
-    localStorage.setItem("dadatata_active", id); 
-  };
+  DD.getActiveId = function() { return localStorage.getItem("dadatata_active") || ""; };
+  DD.setActiveId = function(id) { localStorage.setItem("dadatata_active", id); };
   
   DD.getActivePack = function() {
     var packs = DD.getPacks(); 
@@ -59,7 +54,6 @@
       var cls = "p";
       if (/^"/.test(m)) cls = /:$/.test(m) ? "k" : "s";
       else if (/^-?\d/.test(m) || /^(true|false|null)$/.test(m)) cls = "n";
-      // 白底代码高亮
       return '<span style="color:' + (cls==='k'?'#0550ae':cls==='s'?'#0a7a39':cls==='n'?'#d97706':'#71717a') + '">' + DD.esc(m) + '</span>';
     });
   };

@@ -5,7 +5,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <style>
-  /* 强制覆盖所有圆角 */
   .pack-card { position: relative; border-radius: 0 !important; }
   .create-btn { text-decoration: none; padding: 10px 20px; border-radius: 0 !important; display: inline-block; font-weight: 600; }
   .pack-card .del-btn {
@@ -15,17 +14,10 @@
   }
   .pack-card .del-btn:hover { background: #fee2e2; color: #ef4444; }
 
-  /* 用户头像区域 */
   .user-nav { display: flex; align-items: center; gap: 12px; cursor: pointer; position: relative; user-select: none; }
-  .user-avatar {
-    width: 40px; height: 40px; background: #fff; border: 1px solid var(--panel-border);
-    display: flex; align-items: center; justify-content: center; font-size: 24px;
-  }
+  .user-avatar { width: 40px; height: 40px; background: #fff; border: 1px solid var(--panel-border); display: flex; align-items: center; justify-content: center; font-size: 24px; }
   .user-name { font-weight: 600; font-size: 14px; }
-  .user-menu {
-    position: absolute; top: 50px; right: 0; background: #fff; border: 1px solid var(--panel-border);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 120px; display: none; z-index: 100;
-  }
+  .user-menu { position: absolute; top: 50px; right: 0; background: #fff; border: 1px solid var(--panel-border); box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 130px; display: none; z-index: 100; }
   .user-menu.open { display: block; }
   .user-menu a { display: block; padding: 10px 16px; font-size: 13px; color: var(--text-2); text-decoration: none; cursor: pointer; }
   .user-menu a:hover { background: #f4f4f5; color: var(--text); }
@@ -34,19 +26,18 @@
 <body>
 <div style="max-width: 1080px; margin: 40px auto; padding: 0 20px;">
   
-  <!-- 顶部栏 -->
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
     <div>
       <h1 style="font-size: 32px; margin: 0; letter-spacing: 2px;"><span style="color:var(--accent)">D</span>adatata</h1>
       <p style="color: var(--text-2); margin: 4px 0 0;">敲出你的 Minecraft 数据包</p>
     </div>
     
-    <!-- 用户信息 -->
     <div class="user-nav" onclick="document.getElementById('uMenu').classList.toggle('open')">
       <div class="user-avatar" id="uAvatar">👤</div>
       <div class="user-name" id="uName">加载中...</div>
       <div class="user-menu" id="uMenu">
         <a onclick="changeAvatar(event)">更换头像</a>
+        <a onclick="deleteAccount(event)" style="color:#ef4444;">注销账号</a>
         <a onclick="DD.logout()" style="color:#ef4444;">退出登录</a>
       </div>
     </div>
@@ -63,7 +54,6 @@
 <script src="js/data/versions.js"></script>
 <script src="js/core/common.js"></script>
 <script>
-  // 1. 拦截：检查登录状态
   var currentUser = DD.getCurrentUser();
   if (!currentUser) {
     window.location.href = "login.html";
@@ -72,17 +62,15 @@
     document.getElementById("uName").textContent = currentUser.nick;
   }
 
-  // 点击其他地方关闭菜单
   document.addEventListener("click", function(e) {
     if (!e.target.closest('.user-nav')) {
       document.getElementById('uMenu').classList.remove('open');
     }
   });
 
-  // 2. 更换头像（调用 Cloudflare KV 接口）
   window.changeAvatar = async function(e) {
     e.stopPropagation();
-    var newAvatar = prompt("请输入新的头像 Emoji（例如：🐼，或者输入 👾）：", currentUser.avatar || "👤");
+    var newAvatar = prompt("请输入新的头像 Emoji（例如：🐼）：", currentUser.avatar || "👤");
     if (newAvatar && newAvatar.trim() !== "") {
       try {
         var res = await fetch('/api/avatar', {
@@ -90,20 +78,36 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ eyg: currentUser.eyg, avatar: newAvatar.trim() })
         }).then(r => r.json());
-
         if (res.error) return alert(res.error);
-
-        // 更新本地缓存和界面
         currentUser.avatar = newAvatar.trim();
         DD.setCurrentUser(currentUser);
         document.getElementById("uAvatar").textContent = newAvatar.trim();
-      } catch(err) {
-        alert("网络错误，头像更新失败。请确保已配置 KV 后端。");
-      }
+      } catch(err) { alert("网络错误，更新失败。"); }
     }
   };
 
-  // 3. 渲染数据包列表
+  window.deleteAccount = async function(e) {
+    e.stopPropagation();
+    var confirmEyg = prompt("⚠️ 警告：此操作将永久删除你的账号及所有数据，且不可恢复！\n\n请输入你的 EYG 号以确认注销：");
+    if (!confirmEyg) return;
+    if (confirmEyg !== currentUser.eyg) return alert("输入的 EYG 号不匹配，注销已取消。");
+
+    try {
+      var res = await fetch('/api/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eyg: currentUser.eyg })
+      }).then(r => r.json());
+      if (res.error) return alert(res.error);
+
+      localStorage.removeItem("dadatata_current_user");
+      localStorage.removeItem("dadatata_packs");
+      localStorage.removeItem("dadatata_active");
+      alert("账号已彻底删除。");
+      window.location.href = "login.html";
+    } catch(err) { alert("网络错误，注销失败。"); }
+  };
+
   function renderList() {
     var packs = DD.getPacks();
     var html = "";
@@ -123,17 +127,14 @@
     document.getElementById("list").innerHTML = html;
   }
 
-  // 4. 进入与删除
   window.enterPack = function(id) {
-    try {
-      DD.setActiveId(id);
-      window.location.href = "workspace/recipe.html";
-    } catch(e) { alert("跳转失败：" + e.message); }
+    DD.setActiveId(id);
+    window.location.href = "workspace/recipe.html";
   };
 
   window.deletePack = function(e, id) {
     e.preventDefault(); e.stopPropagation();
-    if (!confirm("确定要彻底删除这个数据包吗？不可恢复！")) return;
+    if (!confirm("确定要彻底删除这个数据包吗？")) return;
     var packs = DD.getPacks().filter(function(p) { return p.id !== id; });
     DD.savePacks(packs);
     if (DD.getActiveId() === id) localStorage.removeItem("dadatata_active");

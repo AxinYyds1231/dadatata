@@ -68,7 +68,6 @@
 
       if (res.error) return alert(res.error);
 
-      // 把用户信息存到本地作为登录凭证
       localStorage.setItem("dadatata_current_user", JSON.stringify(res.user));
       window.location.href = "index.html";
     } catch(e) {
