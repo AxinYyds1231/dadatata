@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>物品组件与模型 - Dadatata</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<header class="glass topbar">
+  <div class="breadcrumb" id="app-breadcrumb"></div>
+  <div class="pack-info-tile" id="header-pack-info"></div>
+  <button class="btn-primary" style="margin-left: 12px;" onclick="DD.downloadZip()">下载 .zip</button>
+</header>
+
+<div class="modal-overlay" id="pack-modal">
+  <div class="modal-content">
+    <h3 style="margin-top:0;">数据包设置</h3>
+    <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:16px;">
+      <div>
+        <img id="modal-icon-preview" style="width:64px; height:64px; border-radius:12px; object-fit:cover; background:#eee; border:1px solid #ddd;">
+        <div style="margin-top:8px; text-align:center;">
+          <label class="btn-ghost btn-sm" style="cursor:pointer; display:inline-block;">换图标<input type="file" id="modal-icon-input" accept="image/*" style="display:none;"></label>
+        </div>
+      </div>
+      <div style="flex:1;">
+        <label style="font-size:12px; color:var(--text-2);">包名称</label>
+        <input id="modal-name" type="text" style="margin-bottom:12px;">
+        <label style="font-size:12px; color:var(--text-2);">简介</label>
+        <input id="modal-desc" type="text">
+      </div>
+    </div>
+    <div style="text-align:right; margin-top:20px;">
+      <button class="btn-ghost" onclick="document.getElementById('pack-modal').classList.remove('open')">取消</button>
+      <button class="btn-primary" id="modal-save" style="margin-left:8px;">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="workspace-grid">
+  <aside class="glass side-nav" id="app-sidebar"></aside>
+  
+  <main class="glass panel">
+    <h2>自定义物品 (Item Components)</h2>
+    <p style="font-size:12px; color:var(--text-3); margin-bottom:20px;">仅在 1.20.5+ 版本中支持直接应用物品组件。上传贴图将自动生成简易资源包结构。</p>
+    
+    <label style="font-size:13px; font-weight:600;">自定义物品 ID / 模型名称</label>
+    <input id="itemId" type="text" placeholder="例如: my_custom_sword" autocomplete="off" style="margin-top:8px;">
+
+    <label style="font-size:13px; font-weight:600; margin-top:16px; display:block;">基础物品（用于应用组件）</label>
+    <div class="item-wrap" style="margin-top:8px;">
+      <input id="baseItem" type="text" placeholder="选择原版物品，例如 iron_sword" autocomplete="off">
+      <div class="dropdown" id="dropBase"></div>
+    </div>
+
+    <div style="margin-top:24px; border-top:1px solid var(--line); padding-top:20px;">
+      <label style="font-size:14px; font-weight:700;">物品组件属性 (Components)</label>
+      
+      <div style="display:flex; gap:12px; margin-top:12px;">
+        <div style="flex:1;">
+          <label style="font-size:12px; color:var(--text-2);">最大堆叠数</label>
+          <input id="compStack" type="number" min="1" max="99" placeholder="例如 1" style="margin-top:4px;">
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12px; color:var(--text-2);">攻击伤害 (额外附加)</label>
+          <input id="compDamage" type="number" step="0.5" placeholder="例如 5.0" style="margin-top:4px;">
+        </div>
+      </div>
+      <div style="display:flex; gap:12px; margin-top:12px;">
+        <div style="flex:1;">
+          <label style="font-size:12px; color:var(--text-2);">食物恢复饥饿值</label>
+          <input id="compFood" type="number" placeholder="例如 4" style="margin-top:4px;">
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12px; color:var(--text-2);">饱和度</label>
+          <input id="compSat" type="number" step="0.1" placeholder="例如 0.3" style="margin-top:4px;">
+        </div>
+      </div>
+      <label style="font-size:12px; color:var(--text-2); display:block; margin-top:12px;">附魔光效</label>
+      <select id="compGlint" style="margin-top:4px;">
+        <option value="">默认</option>
+        <option value="true">强制显示附魔光效</option>
+        <option value="false">强制隐藏附魔光效</option>
+      </select>
+    </div>
+
+    <div style="margin-top:24px; border-top:1px solid var(--line); padding-top:20px;">
+      <label style="font-size:14px; font-weight:700;">自定义贴图 (资源包附加)</label>
+      <div style="display:flex; align-items:center; gap:16px; margin-top:12px;">
+        <div style="width:64px; height:64px; border:1px dashed var(--line-2); border-radius:8px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#fff;">
+          <img id="itemTexturePreview" style="width:100%; height:100%; object-fit:contain; display:none;">
+          <span style="font-size:24px; color:#ccc;" id="texturePlaceholder">🖼️</span>
+        </div>
+        <div>
+          <label class="btn-ghost btn-sm" style="cursor:pointer; display:inline-block;">
+            上传 PNG 贴图<input type="file" id="itemTextureInput" accept="image/png" style="display:none;">
+          </label>
+          <p style="font-size:11px; color:var(--text-3); margin:4px 0 0;">推荐尺寸 16x16 或 32x32</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: 24px; border-top: 1px solid var(--line); padding-top: 20px; display: flex; gap: 12px;">
+      <input id="fileName" type="text" placeholder="文件名 (默认同ID)" style="flex:1">
+      <button class="btn-primary" id="addBtn">添加到包</button>
+    </div>
+  </main>
+  
+  <aside class="glass panel">
+    <label style="font-size:13px; font-weight:600;">数据包结构预览</label>
+    <div class="tree-view" id="tree-preview" style="margin-top:12px;">—</div>
+    <label style="font-size:13px; font-weight:600; margin-top:24px; display:block;">JSON 预览</label>
+    <pre id="preview" style="margin-top:12px;">// 填写后显示</pre>
+  </aside>
+</div>
+
+<script src="../js/data/versions.js"></script>
+<script src="../js/data/items.js"></script>
+<script src="../js/core/common.js"></script>
+<script>
+  setTimeout(function() { DD.initWorkspace("物品"); }, 0);
+  var pack = DD.getActivePack();
+  var v = DD.getVersion(pack.versionIndex);
+  
+  if (!v.singular) {
+    document.querySelector("main").innerHTML = "<h2>自定义物品</h2><p style='color:var(--red)'>当前数据包版本过低，请回主页重新创建 1.20.5+ 版本的数据包。</p>";
+    throw new Error("版本过低");
+  }
+
+  var S = { 
+    id: "", base: "", stack: "", damage: "", food: "", sat: "", glint: "",
+    textureBase64: null
+  };
+
+  DD.initItemInput(document.getElementById("baseItem"), document.getElementById("dropBase"), function(val) { S.base = val; update(); });
+  document.getElementById("itemId").oninput = function() { S.id = this.value; update(); };
+  document.getElementById("compStack").oninput = function() { S.stack = this.value; update(); };
+  document.getElementById("compDamage").oninput = function() { S.damage = this.value; update(); };
+  document.getElementById("compFood").oninput = function() { S.food = this.value; update(); };
+  document.getElementById("compSat").oninput = function() { S.sat = this.value; update(); };
+  document.getElementById("compGlint").onchange = function() { S.glint = this.value; update(); };
+  document.getElementById("fileName").oninput = update;
+
+  // 贴图上传处理
+  document.getElementById("itemTextureInput").onchange = function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(evt) {
+      S.textureBase64 = evt.target.result;
+      var img = document.getElementById("itemTexturePreview");
+      img.src = S.textureBase64;
+      img.style.display = "block";
+      document.getElementById("texturePlaceholder").style.display = "none";
+      update();
+    };
+    reader.readAsDataURL(file);
+  };
+
+  function getJson() {
+    var id = S.id.trim(); var base = S.base.trim();
+    if (!id || !base) return null;
+
+    var normBase = base.indexOf(":") > -1 ? base : "minecraft:" + base;
+    
+    // 构建 1.20.5+ 的组件结构
+    var components = {};
+    
+    // 自定义模型引用
+    var modelPath = id.indexOf(":") > -1 ? id : pack.namespace + ":" + id;
+    components["minecraft:item_model"] = modelPath;
+
+    if (S.stack) components["minecraft:max_stack_size"] = parseInt(S.stack);
+    if (S.glint !== "") components["minecraft:enchantment_glint_override"] = (S.glint === "true");
+    
+    if (S.damage) {
+      // 由于属性修饰符在1.21中变化较大，这里使用简化的基础攻击力加成
+      components["minecraft:attribute_modifiers"] = [{
+        type: "minecraft:generic.attack_damage",
+        id: "custom.damage",
+        amount: parseFloat(S.damage),
+        operation: "add_value",
+        slot: "mainhand"
+      }];
+    }
+
+    if (S.food) {
+      components["minecraft:food"] = { 
+        nutrition: parseInt(S.food), 
+        saturation: parseFloat(S.sat) || 0 
+      };
+    }
+
+    // 生成数据包物品定义文件 (data/ns/item/id.json)
+    var itemJson = { 
+      model: { type: "minecraft:model", model: modelPath },
+      components: components
+    };
+    
+    return itemJson;
+  }
+
+  function update() {
+    var json = getJson();
+    document.getElementById("preview").innerHTML = json ? DD.highlight(json) : "// 填写后显示";
+    DD.renderTree();
+  }
+
+  document.getElementById("addBtn").onclick = function() {
+    var json = getJson(); if (!json) return alert("请填写 ID 和基础物品");
+    
+    var id = S.id.trim();
+    var name = document.getElementById("fileName").value.trim() || id;
+    
+    // 保存数据包定义
+    var res = DD.saveFile("item", name, json);
+    if (!res.ok) return alert(res.msg);
+
+    // 如果存在贴图，同时写入资源包结构
+    if (S.textureBase64) {
+      var packs = DD.getPacks();
+      for(var i=0; i<packs.length; i++) {
+        if(packs[i].id === DD.getActiveId()) {
+          // 1. 保存贴图 (转为二进制)
+          packs[i].files.push({ 
+            path: "assets/minecraft/textures/item/" + id + ".png", 
+            kind: "texture", 
+            content: S.textureBase64 // 特殊标记为 base64
+          });
+          // 2. 保存模型文件 (引用贴图)
+          var modelJson = {
+            parent: "minecraft:item/generated",
+            textures: { layer0: id.indexOf(":") > -1 ? id.replace(":", ":item/") : pack.namespace + ":item/" + id }
+          };
+          packs[i].files.push({
+            path: "assets/minecraft/models/item/" + id + ".json",
+            kind: "model",
+            content: JSON.stringify(modelJson, null, 2)
+          });
+          break;
+        }
+      }
+      DD.savePacks(packs);
+    }
+
+    alert("已保存定义 " + res.path + (S.textureBase64 ? "，并附加了贴图资源。" : "。"));
+    document.getElementById("fileName").value = "";
+    update();
+  };
+  update();
+</script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>Dadatata - 主页</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  /* 强制覆盖所有圆角 */
+  .pack-card { position: relative; border-radius: 0 !important; }
+  
+  .create-btn {
+    text-decoration: none;
+    padding: 10px 20px;
+    border-radius: 0 !important; /* 纯直角 */
+    display: inline-block;
+    font-weight: 600;
+  }
+
+  .pack-card .del-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: transparent;
+    border: none;
+    color: var(--text-3);
+    font-size: 18px;
+    font-weight: bold;
+    padding: 4px 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    z-index: 10;
+    border-radius: 0 !important; /* 纯直角 */
+    box-shadow: none;
+  }
+  
+  .pack-card .del-btn:hover {
+    background: #fee2e2;
+    color: #ef4444;
+  }
+</style>
+</head>
+<body>
+<div style="max-width: 1080px; margin: 40px auto; padding: 0 20px;">
+  <h1 style="font-size: 32px; margin-bottom: 8px; letter-spacing: 2px;"><span style="color:var(--accent)">D</span>adatata</h1>
+  <p style="color: var(--text-2); margin-bottom: 30px;">敲出你的 Minecraft 数据包</p>
+  
+  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--panel-border); padding-bottom: 12px;">
+    <h2 style="font-size: 18px; margin: 0;">我的数据包</h2>
+    <a href="create.html" class="btn-primary create-btn">＋ 创建数据包</a>
+  </div>
+
+  <!-- 列表容器 -->
+  <div class="pack-grid" id="list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 24px;"></div>
+</div>
+
+<script src="js/data/versions.js"></script>
+<script src="js/core/common.js"></script>
+<script>
+  function renderList() {
+    var packs = DD.getPacks();
+    var html = "";
+    
+    if (packs.length === 0) {
+      html = '<p style="color:var(--text-3)">还没有数据包，点击右上方创建。</p>';
+    } else {
+      packs.forEach(function(p) {
+        // 把卡片变成一个带有 onclick 逻辑的 div，但是外层包裹跳转函数
+        html += '<div class="glass pack-card" id="card-'+p.id+'">';
+        
+        // 删除按钮
+        html += '<button class="del-btn" title="删除" onclick="deletePack(event, \'' + p.id + '\')">×</button>';
+        
+        // 跳转区域 (利用 a 标签包裹内容，避免 JS 跳转被拦截)
+        html += '<a href="javascript:void(0)" onclick="enterPack(\'' + p.id + '\')" style="text-decoration:none; display:block; width:100%; height:100%;">';
+        html += '<div class="name">' + DD.esc(p.name) + '</div>';
+        html += '<div class="ns">' + p.namespace + ' · ' + DD.getVersion(p.versionIndex).label + '</div>';
+        html += '<div style="margin-top:12px; font-size:12px; color:var(--text-3);">' + p.files.length + ' 个文件</div>';
+        html += '</a>';
+        
+        html += '</div>';
+      });
+    }
+    
+    document.getElementById("list").innerHTML = html;
+  }
+
+  // 进入工作区
+  window.enterPack = function(id) {
+    try {
+      DD.setActiveId(id);
+      window.location.href = "workspace/recipe.html";
+    } catch(e) {
+      alert("跳转失败：" + e.message);
+    }
+  };
+
+  // 删除数据包
+  window.deletePack = function(e, id) {
+    e.preventDefault(); // 阻止默认行为
+    e.stopPropagation(); // 阻止冒泡
+    
+    if (!confirm("确定要彻底删除这个数据包吗？不可恢复！")) return;
+    
+    var packs = DD.getPacks().filter(function(p) { return p.id !== id; });
+    DD.savePacks(packs);
+    
+    if (DD.getActiveId() === id) {
+      localStorage.removeItem("dadatata_active");
+    }
+    
+    renderList();
+  };
+
+  window.onload = renderList;
+</script>
+</body>
+</html>

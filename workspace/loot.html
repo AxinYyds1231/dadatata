@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>战利品表 - Dadatata</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<header class="glass topbar">
+  <div class="breadcrumb" id="app-breadcrumb"></div>
+  <div class="pack-info-tile" id="header-pack-info"></div>
+  <button class="btn-primary" style="margin-left: 12px;" onclick="DD.downloadZip()">下载 .zip</button>
+</header>
+
+<div class="modal-overlay" id="pack-modal">
+  <div class="modal-content">
+    <h3 style="margin-top:0;">数据包设置</h3>
+    <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:16px;">
+      <div>
+        <img id="modal-icon-preview" style="width:64px; height:64px; object-fit:cover; background:#f4f4f5; border:1px solid #ccc;">
+        <div style="margin-top:8px; text-align:center;">
+          <label class="btn-ghost btn-sm" style="cursor:pointer; display:inline-block;">换图标<input type="file" id="modal-icon-input" accept="image/*" style="display:none;"></label>
+        </div>
+      </div>
+      <div style="flex:1; min-width:0;">
+        <label style="font-size:12px; color:var(--text-2);">包名称</label>
+        <input id="modal-name" type="text" style="margin-bottom:12px;">
+        <label style="font-size:12px; color:var(--text-2);">简介</label>
+        <input id="modal-desc" type="text">
+      </div>
+    </div>
+    <div style="text-align:right; margin-top:20px;">
+      <button class="btn-ghost" onclick="document.getElementById('pack-modal').classList.remove('open')">取消</button>
+      <button class="btn-primary" id="modal-save" style="margin-left:8px;">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="workspace-grid">
+  <aside class="glass side-nav" id="app-sidebar"></aside>
+  
+  <main class="glass panel">
+    <h2>战利品表生成器</h2>
+    
+    <label style="font-size:13px; font-weight:600;">战利品表类型</label>
+    <select id="lootType" style="margin-top:6px; margin-bottom:16px;">
+      <option value="minecraft:chest">箱子 (Chest)</option>
+      <option value="minecraft:block">方块 (Block)</option>
+      <option value="minecraft:entity">实体 (Entity)</option>
+      <option value="minecraft:empty">空 (Empty)</option>
+    </select>
+
+    <label style="font-size:13px; font-weight:600;">抽取次数 (Rolls)</label>
+    <div style="display:flex; gap:12px; margin-top:6px;">
+      <input id="rollsMin" type="number" value="1" min="0" placeholder="最小值">
+      <input id="rollsMax" type="number" value="1" min="0" placeholder="最大值">
+    </div>
+    <p style="font-size:11px; color:var(--text-3); margin-top:4px;">设置相同值即为固定次数，设置不同值则为范围随机。</p>
+
+    <!-- 动态条目列表 -->
+    <div id="entriesList" style="margin-top:16px;"></div>
+    <button class="btn-ghost btn-sm" style="margin-top:12px;" onclick="addEntry()">＋ 添加条目</button>
+
+    <div style="margin-top: 24px; border-top: 1px solid var(--panel-border); padding-top: 20px; display: flex; gap: 12px;">
+      <input id="fileName" type="text" placeholder="文件名 (留空自动生成)" style="flex:1; min-width:0;">
+      <button class="btn-primary" id="addBtn">添加到包</button>
+    </div>
+  </main>
+  
+  <aside class="glass panel aside-panel">
+    <label style="font-size:13px; font-weight:600;">数据包结构预览</label>
+    <div class="tree-view" id="tree-preview" style="margin-top:12px;">—</div>
+    <label style="font-size:13px; font-weight:600; margin-top:24px; display:block;">JSON 预览</label>
+    <pre id="preview" style="margin-top:12px;">// 填写后显示</pre>
+  </aside>
+</div>
+
+<script src="../js/data/versions.js"></script>
+<script src="../js/data/items.js"></script>
+<script src="../js/core/common.js"></script>
+<script>
+  window.onload = function() {
+    if (!DD.initWorkspace("战利品")) return;
+    var pack = DD.getActivePack();
+    var v = DD.getVersion(pack.versionIndex);
+    
+    var S = { 
+      type: "minecraft:chest",
+      rollsMin: 1, rollsMax: 1,
+      entries: [{ id: "", weight: 1, min: 1, max: 1, chance: 100, enchant: "", name: "" }]
+    };
+
+    function renderEntries() {
+      var html = "";
+      S.entries.forEach(function(it, idx) {
+        html += `<div style="background:#fafafa; border:1px solid var(--panel-border); padding:12px; margin-bottom:12px;">
+          <div style="display:grid; grid-template-columns: 1fr 60px 32px; gap:8px; align-items:center; margin-bottom:8px;">
+            <div class="item-wrap" style="width:100%;">
+              <input id="entry${idx}" type="text" value="${it.id}" placeholder="物品 ID" autocomplete="off">
+              <div class="dropdown"></div>
+            </div>
+            <input type="number" value="${it.weight}" min="1" title="权重" placeholder="权重" oninput="S.entries[${idx}].weight=parseInt(this.value)||1; update()">
+            <button class="btn-ghost btn-sm" style="padding:6px 0; display:flex; justify-content:center;" onclick="removeEntry(${idx})">×</button>
+          </div>
+          
+          <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px;">
+            <div>
+              <label style="font-size:11px; color:var(--text-3);">最小数量</label>
+              <input type="number" value="${it.min}" min="1" oninput="S.entries[${idx}].min=parseInt(this.value)||1; update()">
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--text-3);">最大数量</label>
+              <input type="number" value="${it.max}" min="1" oninput="S.entries[${idx}].max=parseInt(this.value)||1; update()">
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--text-3);">掉落概率 (%)</label>
+              <input type="number" value="${it.chance}" min="0" max="100" oninput="S.entries[${idx}].chance=parseFloat(this.value)||0; update()">
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:8px;">
+            <div>
+              <label style="font-size:11px; color:var(--text-3);">随机附魔 (可选)</label>
+              <input type="text" value="${it.enchant}" placeholder="例如: sharpness" oninput="S.entries[${idx}].enchant=this.value; update()">
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--text-3);">自定义名称 (可选)</label>
+              <input type="text" value="${it.name}" placeholder="例如: 传说之剑" oninput="S.entries[${idx}].name=this.value; update()">
+            </div>
+          </div>
+        </div>`;
+      });
+
+      document.getElementById("entriesList").innerHTML = html;
+      
+      S.entries.forEach(function(it, idx) {
+        var inp = document.getElementById("entry" + idx); 
+        var drop = inp.nextElementSibling;
+        DD.initItemInput(inp, drop, function(val) { S.entries[idx].id = val; update(); });
+      });
+    }
+
+    window.addEntry = function() { 
+      S.entries.push({ id: "", weight: 1, min: 1, max: 1, chance: 100, enchant: "", name: "" }); 
+      renderEntries(); update(); 
+    };
+    window.removeEntry = function(idx) { 
+      S.entries.splice(idx, 1); 
+      if(!S.entries.length) S.entries.push({ id: "", weight: 1, min: 1, max: 1, chance: 100, enchant: "", name: "" }); 
+      renderEntries(); update(); 
+    };
+
+    document.getElementById("lootType").onchange = function() { S.type = this.value; update(); };
+    document.getElementById("rollsMin").oninput = function() { S.rollsMin = parseInt(this.value)||0; update(); };
+    document.getElementById("rollsMax").oninput = function() { S.rollsMax = parseInt(this.value)||0; update(); };
+    document.getElementById("fileName").oninput = update;
+
+    function normId(id) { id = (id||"").trim(); return id ? (id.indexOf(":") > -1 ? id : "minecraft:" + id) : ""; }
+
+    function getJson() {
+      var entriesArr = S.entries.map(function(it) {
+        var id = normId(it.id); if (!id) return null;
+        var e = { type: "minecraft:item", name: id };
+        
+        if (it.weight > 1) e.weight = it.weight;
+        
+        var functions = [];
+        if (it.min > 1 || it.max > 1) {
+          functions.push({ function: "minecraft:set_count", count: { min: it.min, max: it.max, type: "minecraft:uniform" } });
+        }
+        if (it.enchant) {
+          functions.push({ function: "minecraft:enchant_randomly", enchantments: [normId(it.enchant)] });
+        }
+        if (it.name) {
+          functions.push({ function: "minecraft:set_name", name: it.name });
+        }
+        if (functions.length > 0) e.functions = functions;
+        
+        if (it.chance < 100) {
+          e.conditions = [{ condition: "minecraft:random_chance", chance: it.chance / 100 }];
+        }
+        return e;
+      }).filter(Boolean);
+      
+      if (!entriesArr.length) return null;
+
+      var rolls = S.rollsMin;
+      if (S.rollsMin !== S.rollsMax) {
+        rolls = { type: "minecraft:uniform", min: S.rollsMin, max: S.rollsMax };
+      }
+
+      return { 
+        type: S.type, 
+        pools: [{ rolls: rolls, entries: entriesArr }] 
+      };
+    }
+
+    function update() {
+      var json = getJson();
+      document.getElementById("preview").innerHTML = json ? DD.highlight(json) : "// 填写后显示";
+      DD.renderTree();
+    }
+
+    document.getElementById("addBtn").onclick = function() {
+      var json = getJson(); if (!json) return alert("配置不完整");
+      var name = document.getElementById("fileName").value.trim() || "loot_" + (pack.files.filter(function(f){return f.kind==="loot"}).length + 1);
+      var res = DD.saveFile("loot", name, json);
+      if (res.ok) { alert("已保存到 " + res.path); document.getElementById("fileName").value = ""; update(); }
+      else alert(res.msg);
+    };
+    
+    renderEntries();
+    update();
+  };
+</script>
+</body>
+</html>

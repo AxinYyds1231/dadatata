@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>进度生成器 - Dadatata</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<header class="glass topbar">
+  <div class="breadcrumb" id="app-breadcrumb"></div>
+  <div class="pack-info-tile" id="header-pack-info"></div>
+  <button class="btn-primary" style="margin-left: 12px;" onclick="DD.downloadZip()">下载 .zip</button>
+</header>
+
+<div class="modal-overlay" id="pack-modal">
+  <div class="modal-content">
+    <h3 style="margin-top:0;">数据包设置</h3>
+    <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:16px;">
+      <div>
+        <img id="modal-icon-preview" style="width:64px; height:64px; object-fit:cover; background:#f4f4f5; border:1px solid #ccc;">
+        <div style="margin-top:8px; text-align:center;">
+          <label class="btn-ghost btn-sm" style="cursor:pointer; display:inline-block;">换图标<input type="file" id="modal-icon-input" accept="image/*" style="display:none;"></label>
+        </div>
+      </div>
+      <div style="flex:1; min-width:0;">
+        <label style="font-size:12px; color:var(--text-2);">包名称</label>
+        <input id="modal-name" type="text" style="margin-bottom:12px;">
+        <label style="font-size:12px; color:var(--text-2);">简介</label>
+        <input id="modal-desc" type="text">
+      </div>
+    </div>
+    <div style="text-align:right; margin-top:20px;">
+      <button class="btn-ghost" onclick="document.getElementById('pack-modal').classList.remove('open')">取消</button>
+      <button class="btn-primary" id="modal-save" style="margin-left:8px;">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="workspace-grid">
+  <aside class="glass side-nav" id="app-sidebar"></aside>
+  
+  <main class="glass panel">
+    <h2>高级进度生成器</h2>
+    
+    <div style="background:#fafafa; border:1px solid var(--panel-border); padding:12px; margin-bottom:20px; font-size:12.5px; color:var(--text-2);">
+      <strong>💡 提示：</strong>进度（Advancement）是 Minecraft 中用于引导玩家、记录成就的系统。支持丰富的原版触发条件。
+    </div>
+
+    <!-- ================= 1. 基本信息 ================= -->
+    <h3 style="font-size:14px; margin:0 0 12px; color:var(--text);">1. 基本信息</h3>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+      <div>
+        <label style="font-size:13px; font-weight:600;">进度 ID (命名空间)</label>
+        <input id="advId" type="text" placeholder="例如: root 或 kill_zombie" autocomplete="off" style="margin-top:6px;">
+      </div>
+      <div>
+        <label style="font-size:13px; font-weight:600;">父进度（可选）</label>
+        <input id="advParent" type="text" placeholder="例如: mypack:root" autocomplete="off" style="margin-top:6px;">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:16px;">
+      <div>
+        <label style="font-size:13px; font-weight:600;">标题 (Title)</label>
+        <input id="advTitle" type="text" placeholder="在游戏中显示的名称" autocomplete="off" style="margin-top:6px;">
+      </div>
+      <div>
+        <label style="font-size:13px; font-weight:600;">图标物品 (Icon)</label>
+        <div class="item-wrap" style="margin-top:6px;">
+          <input id="advIcon" type="text" placeholder="选择或输入物品 ID" autocomplete="off">
+          <div class="dropdown" id="dropIcon"></div>
+        </div>
+      </div>
+    </div>
+
+    <label style="font-size:13px; font-weight:600; margin-top:16px; display:block;">描述 (Description)</label>
+    <textarea id="advDesc" placeholder="在进度界面中显示的描述文字" rows="2" style="margin-top:6px; resize:vertical;"></textarea>
+
+    <!-- ================= 2. 显示与外观 ================= -->
+    <h3 style="font-size:14px; margin:24px 0 12px; color:var(--text); border-top:1px solid var(--panel-border); padding-top:16px;">2. 显示与外观</h3>
+    
+    <label style="font-size:13px; font-weight:600;">进度框架 (Frame)</label>
+    <div style="display:flex; gap:8px; margin-top:8px; margin-bottom:16px;" id="frameSeg">
+      <button class="btn-primary" data-frame="task" style="flex:1;">普通进度 (Task)</button>
+      <button class="btn-ghost" data-frame="goal" style="flex:1;">目标进度 (Goal)</button>
+      <button class="btn-ghost" data-frame="challenge" style="flex:1;">挑战进度 (Challenge)</button>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px;">
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:normal; margin:0; font-size:12.5px;">
+        <input type="checkbox" id="advHidden" style="width:auto;"> 隐藏进度（解锁前不可见）
+      </label>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:normal; margin:0; font-size:12.5px;">
+        <input type="checkbox" id="advToast" checked style="width:auto;"> 显示弹窗提示 (Toast)
+      </label>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:normal; margin:0; font-size:12.5px;">
+        <input type="checkbox" id="advChat" checked style="width:auto;"> 在聊天栏播报
+      </label>
+    </div>
+
+    <!-- ================= 3. 触发条件 ================= -->
+    <h3 style="font-size:14px; margin:24px 0 12px; color:var(--text); border-top:1px solid var(--panel-border); padding-top:16px;">3. 触发条件 (Criteria)</h3>
+    
+    <label style="font-size:13px; font-weight:600;">触发方式</label>
+    <select id="advTrigger" style="margin-top:6px;">
+      <optgroup label="基础与手动">
+        <option value="minecraft:impossible">手动发放（无法自然触发）</option>
+        <option value="minecraft:tick">每刻 (配合函数发放)</option>
+      </optgroup>
+      
+      <optgroup label="战斗与交互">
+        <option value="minecraft:player_killed_entity">击杀指定生物</option>
+        <option value="minecraft:player_hurt_entity">对生物造成伤害</option>
+        <option value="minecraft:player_interacted_with_entity">与实体交互（如剪羊毛）</option>
+        <option value="minecraft:used_totem">使用不死图腾</option>
+        <option value="minecraft:entity_hurt_player">玩家受到伤害</option>
+      </optgroup>
+
+      <optgroup label="物品操作">
+        <option value="minecraft:inventory_changed">物品栏发生变化（获得物品）</option>
+        <option value="minecraft:consume_item">吃下指定食物/药水</option>
+        <option value="minecraft:enchanted_item">在附魔台附魔物品</option>
+        <option value="minecraft:filled_bucket">用桶装起液体</option>
+        <option value="minecraft:used_ender_eye">使用末影之眼</option>
+      </optgroup>
+
+      <optgroup label="方块与世界">
+        <option value="minecraft:placed_block">放置特定方块</option>
+        <option value="minecraft:enter_block">进入特定方块（如传送门）</option>
+        <option value="minecraft:location">到达特定群系或维度</option>
+        <option value="minecraft:changed_dimension">切换维度</option>
+        <option value="minecraft:slept_in_bed">在床上睡觉</option>
+        <option value="minecraft:used_ender_eye">使用末影之眼寻找要塞</option>
+      </optgroup>
+      
+      <optgroup label="村民与交易">
+        <option value="minecraft:villager_trade">与村民交易</option>
+      </optgroup>
+    </select>
+
+    <!-- 动态附加条件输入区 -->
+    <div id="triggerConditionBox" style="display:none; margin-top:12px; padding:12px; background:#fafafa; border:1px solid var(--panel-border);">
+      <label id="condLabel" style="font-size:12px; color:var(--text-2);">目标 ID</label>
+      
+      <!-- 物品/实体通用下拉框 -->
+      <div class="item-wrap" id="condItemWrap" style="margin-top:6px;">
+        <input id="condItem" type="text" placeholder="选择或输入 ID" autocomplete="off">
+        <div class="dropdown" id="dropCondItem"></div>
+      </div>
+
+      <!-- 维度下拉框 -->
+      <select id="condDimension" style="margin-top:6px; display:none;">
+        <option value="minecraft:overworld">主世界 (Overworld)</option>
+        <option value="minecraft:the_nether">下界 (Nether)</option>
+        <option value="minecraft:the_end">末地 (The End)</option>
+      </select>
+      
+      <p id="condHint" style="font-size:11px; color:var(--text-3); margin-top:4px;">例如：zombie / diamond / stone</p>
+    </div>
+
+    <!-- ================= 4. 奖励设置 ================= -->
+    <h3 style="font-size:14px; margin:24px 0 12px; color:var(--text); border-top:1px solid var(--panel-border); padding-top:16px;">4. 完成奖励 (Rewards)</h3>
+    
+    <div style="display:grid; grid-template-columns: 100px 1fr 80px; gap:12px; align-items:end;">
+      <div>
+        <label style="font-size:13px; font-weight:600;">经验值</label>
+        <input id="rewardXp" type="number" value="0" min="0" style="margin-top:6px;">
+      </div>
+      <div>
+        <label style="font-size:13px; font-weight:600;">奖励物品</label>
+        <div class="item-wrap" style="margin-top:6px;">
+          <input id="rewardItem" type="text" placeholder="选择物品" autocomplete="off">
+          <div class="dropdown" id="dropRewardItem"></div>
+        </div>
+      </div>
+      <div>
+        <label style="font-size:13px; font-weight:600;">数量</label>
+        <input id="rewardItemCount" type="number" value="1" min="1" style="margin-top:6px;">
+      </div>
+    </div>
+
+    <!-- ================= 操作栏 ================= -->
+    <div style="margin-top: 24px; border-top: 1px solid var(--panel-border); padding-top: 20px; display: flex; gap: 12px;">
+      <input id="fileName" type="text" placeholder="文件名 (默认同进度 ID)" style="flex:1; min-width:0;">
+      <button class="btn-primary" id="addBtn">添加到包</button>
+    </div>
+  </main>
+  
+  <aside class="glass panel aside-panel">
+    <label style="font-size:13px; font-weight:600;">数据包结构预览</label>
+    <div class="tree-view" id="tree-preview" style="margin-top:12px;">—</div>
+    <label style="font-size:13px; font-weight:600; margin-top:24px; display:block;">JSON 预览</label>
+    <pre id="preview" style="margin-top:12px;">// 填写后显示</pre>
+  </aside>
+</div>
+
+<script src="../js/data/versions.js"></script>
+<script src="../js/data/items.js"></script>
+<script src="../js/core/common.js"></script>
+<script>
+  window.onload = function() {
+    if (!DD.initWorkspace("进度")) return;
+    var pack = DD.getActivePack();
+    var v = DD.getVersion(pack.versionIndex);
+    
+    var S = { 
+      frame: "task", id: "", parent: "", title: "", desc: "", icon: "",
+      hidden: false, showToast: true, announceChat: true,
+      trigger: "minecraft:impossible", 
+      condTarget: "", condDim: "minecraft:overworld",
+      rewardXp: 0, rewardItem: "", rewardItemCount: 1
+    };
+
+    // 1. 框架切换
+    document.getElementById("frameSeg").onclick = function(e) {
+      if (e.target.tagName !== "BUTTON") return;
+      this.querySelectorAll("button").forEach(function(b){ b.className = "btn-ghost"; });
+      e.target.className = "btn-primary";
+      S.frame = e.target.getAttribute("data-frame");
+      update();
+    };
+
+    // 2. 物品输入
+    DD.initItemInput(document.getElementById("advIcon"), document.getElementById("dropIcon"), function(val) { S.icon = val; update(); });
+    DD.initItemInput(document.getElementById("condItem"), document.getElementById("dropCondItem"), function(val) { S.condTarget = val; update(); });
+    DD.initItemInput(document.getElementById("rewardItem"), document.getElementById("dropRewardItem"), function(val) { S.rewardItem = val; update(); });
+
+    // 3. 文本输入
+    ["id", "parent", "title", "desc"].forEach(function(k) {
+      document.getElementById("adv" + k.charAt(0).toUpperCase() + k.slice(1)).oninput = function() { S[k] = this.value; update(); };
+    });
+
+    document.getElementById("condDimension").onchange = function() { S.condDim = this.value; update(); };
+    document.getElementById("advHidden").onchange = function() { S.hidden = this.checked; update(); };
+    document.getElementById("advToast").onchange = function() { S.showToast = this.checked; update(); };
+    document.getElementById("advChat").onchange = function() { S.announceChat = this.checked; update(); };
+    document.getElementById("rewardXp").oninput = function() { S.rewardXp = parseInt(this.value) || 0; update(); };
+    document.getElementById("rewardItemCount").oninput = function() { S.rewardItemCount = parseInt(this.value) || 1; update(); };
+    document.getElementById("fileName").oninput = update;
+
+    // 4. 核心：根据触发器动态渲染表单
+    document.getElementById("advTrigger").onchange = function() { 
+      S.trigger = this.value; 
+      var box = document.getElementById("triggerConditionBox");
+      var label = document.getElementById("condLabel");
+      var wrap = document.getElementById("condItemWrap");
+      var dim = document.getElementById("condDimension");
+      var hint = document.getElementById("condHint");
+
+      // 重置显示
+      wrap.style.display = "block";
+      dim.style.display = "none";
+      S.condTarget = "";
+
+      if (S.trigger === "minecraft:impossible" || S.trigger === "minecraft:tick" || S.trigger === "minecraft:used_totem" || S.trigger === "minecraft:slept_in_bed" || S.trigger === "minecraft:used_ender_eye") {
+        // 不需要目标
+        box.style.display = "none";
+      } 
+      else if (S.trigger === "minecraft:location" || S.trigger === "minecraft:changed_dimension") {
+        // 需要维度或群系 (这里简化为维度选择)
+        box.style.display = "block";
+        label.textContent = "目标维度";
+        wrap.style.display = "none";
+        dim.style.display = "block";
+        hint.textContent = "选择需要到达或切换的维度。";
+      }
+      else {
+        box.style.display = "block";
+        if (S.trigger === "minecraft:player_killed_entity" || S.trigger === "minecraft:player_hurt_entity" || S.trigger === "minecraft:player_interacted_with_entity") {
+          label.textContent = "目标实体 ID";
+          hint.textContent = "例如：zombie, villager, sheep";
+        } else if (S.trigger === "minecraft:placed_block" || S.trigger === "minecraft:enter_block") {
+          label.textContent = "目标方块 ID";
+          hint.textContent = "例如：stone, diamond_block";
+        } else if (S.trigger === "minecraft:location") {
+          label.textContent = "目标群系 ID";
+          hint.textContent = "例如：plains, desert";
+        } else {
+          label.textContent = "目标物品 ID";
+          hint.textContent = "例如：diamond, golden_apple";
+        }
+      }
+      update(); 
+    };
+
+    function normId(id) { 
+      id = (id||"").trim(); 
+      return id ? (id.indexOf(":") > -1 ? id : "minecraft:" + id) : ""; 
+    }
+
+    // ================= 核心：生成符合 Wiki 规范的 JSON =================
+    function getJson() {
+      var id = S.id.trim(); 
+      if (!id) return null;
+      
+      var adv = {};
+      if (S.parent.trim()) adv.parent = S.parent.trim();
+      
+      var normIcon = normId(S.icon) || "minecraft:stone";
+      adv.display = {
+        icon: { id: normIcon },
+        title: S.title || id, 
+        description: S.desc || "",
+        frame: S.frame, 
+        show_toast: S.showToast, 
+        announce_to_chat: S.announceChat,
+        hidden: S.hidden
+      };
+
+      // 触发条件组装
+      var criteria = { trigger: { trigger: S.trigger } };
+      
+      if (S.trigger === "minecraft:location" || S.trigger === "minecraft:changed_dimension") {
+        if (S.trigger === "minecraft:location") {
+          criteria.trigger.conditions = { dimension: S.condDim };
+        } else {
+          criteria.trigger.conditions = { to: S.condDim };
+        }
+      } 
+      else if (S.condTarget) {
+        var target = normId(S.condTarget);
+        if (S.trigger === "minecraft:player_killed_entity" || S.trigger === "minecraft:player_hurt_entity" || S.trigger === "minecraft:player_interacted_with_entity") {
+          criteria.trigger.conditions = { entity: { type: target } };
+        } else if (S.trigger === "minecraft:placed_block") {
+          criteria.trigger.conditions = { block: target };
+        } else if (S.trigger === "minecraft:enter_block") {
+          criteria.trigger.conditions = { block: target };
+        } else if (S.trigger === "minecraft:inventory_changed") {
+          criteria.trigger.conditions = { items: [{ items: [target] }] };
+        } else if (S.trigger === "minecraft:consume_item") {
+          criteria.trigger.conditions = { item: { items: [target] } };
+        } else if (S.trigger === "minecraft:enchanted_item") {
+          criteria.trigger.conditions = { item: { items: [target] } };
+        } else if (S.trigger === "minecraft:villager_trade") {
+          criteria.trigger.conditions = { item: { items: [target] } };
+        }
+      }
+      adv.criteria = criteria;
+
+      // 奖励
+      var rewards = {};
+      if (S.rewardXp > 0) rewards.experience = S.rewardXp;
+      if (S.rewardItem.trim()) {
+        rewards.items = [{
+          item: {
+            id: normId(S.rewardItem),
+            count: S.rewardItemCount
+          }
+        }];
+      }
+      if (Object.keys(rewards).length > 0) adv.rewards = rewards;
+      
+      return adv;
+    }
+
+    function update() {
+      var json = getJson();
+      document.getElementById("preview").innerHTML = json ? DD.highlight(json) : "// 填写后显示";
+      DD.renderTree();
+    }
+
+    document.getElementById("addBtn").onclick = function() {
+      var json = getJson(); 
+      if (!json) return alert("请填写进度 ID");
+      var name = document.getElementById("fileName").value.trim() || S.id.trim();
+      var res = DD.saveFile("advancement", name, json);
+      if (res.ok) { 
+        alert("已保存到 " + res.path); 
+        document.getElementById("fileName").value = ""; 
+        update(); 
+      }
+      else alert(res.msg);
+    };
+    
+    update();
+  };
+</script>
+</body>
+</html>
