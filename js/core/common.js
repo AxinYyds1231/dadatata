@@ -1,7 +1,22 @@
 (function() {
   window.DD = window.DD || {};
 
-  // ========== 数据存储相关 ==========
+  // ========== 用户系统 (KV 辅助) ==========
+  DD.getCurrentUser = function() {
+    try { return JSON.parse(localStorage.getItem("dadatata_current_user") || "null"); } 
+    catch(e) { return null; }
+  };
+
+  DD.setCurrentUser = function(user) {
+    localStorage.setItem("dadatata_current_user", JSON.stringify(user));
+  };
+
+  DD.logout = function() {
+    localStorage.removeItem("dadatata_current_user");
+    window.location.href = "login.html";
+  };
+
+  // ========== 数据包本地存储 ==========
   DD.getPacks = function() { 
     try { return JSON.parse(localStorage.getItem("dadatata_packs") || "[]"); } 
     catch(e) { return []; } 
@@ -15,7 +30,6 @@
     return localStorage.getItem("dadatata_active") || ""; 
   };
   
-  // 核心缺失的保存方法
   DD.setActiveId = function(id) { 
     localStorage.setItem("dadatata_active", id); 
   };
@@ -34,23 +48,23 @@
     return window.DD_VERSIONS[idx] || window.DD_VERSIONS[window.DD_DEFAULT_VERSION];
   };
 
+  // ========== 通用工具 ==========
   DD.esc = function(s) { 
     return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); 
   };
   
-  // ========== 代码高亮 ==========
   DD.highlight = function(obj) {
     var json = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
     return json.replace(/("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*")(\s*:)?|(-?\d+\.?\d*)|(true|false|null)/g, function(m) {
       var cls = "p";
       if (/^"/.test(m)) cls = /:$/.test(m) ? "k" : "s";
       else if (/^-?\d/.test(m) || /^(true|false|null)$/.test(m)) cls = "n";
-      // 适合白底的代码高亮颜色
+      // 白底代码高亮
       return '<span style="color:' + (cls==='k'?'#0550ae':cls==='s'?'#0a7a39':cls==='n'?'#d97706':'#71717a') + '">' + DD.esc(m) + '</span>';
     });
   };
 
-  // ========== UI 初始化 ==========
+  // ========== 工作区 UI 初始化 ==========
   DD.initWorkspace = function(currentTab) {
     var pack = DD.getActivePack();
     if (!pack) { 
@@ -59,13 +73,11 @@
       return false; 
     }
 
-    // 1. 渲染面包屑
     var bc = document.getElementById("app-breadcrumb");
     if (bc) {
       bc.innerHTML = '<a href="../index.html">主页</a> <span>/</span> <span class="cur">' + DD.esc(pack.name) + '</span> <span>/</span> <span class="cur">' + currentTab + '</span>';
     }
 
-    // 2. 渲染左侧磁贴侧边栏
     var nav = document.getElementById("app-sidebar");
     if (nav) {
       var tabs = [
@@ -82,7 +94,6 @@
       nav.innerHTML = navHtml;
     }
 
-    // 3. 渲染顶部包信息磁贴
     var headerInfo = document.getElementById("header-pack-info");
     if (headerInfo) {
       var iconSrc = pack.icon || 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="%23f4f4f5"><rect width="32" height="32" rx="0"/></svg>';
@@ -93,7 +104,7 @@
     return true;
   };
 
-  // ========== 文件操作 ==========
+  // ========== 保存文件 ==========
   DD.saveFile = function(kind, fileName, jsonObj) {
     var packs = DD.getPacks(); 
     var id = DD.getActiveId(); 
@@ -181,7 +192,7 @@
     el.innerHTML = html + '</ul></li></ul>';
   };
 
-  // ========== 弹窗编辑 ==========
+  // ========== 弹窗编辑 (数据包信息) ==========
   function openPackModal(pack) {
     var modal = document.getElementById("pack-modal");
     if (!modal) return;
@@ -219,7 +230,7 @@
       }
       DD.savePacks(packs);
       modal.classList.remove("open");
-      location.reload(); // 刷新页面以应用新名字和图标
+      location.reload(); 
     };
     modal.classList.add("open");
   }

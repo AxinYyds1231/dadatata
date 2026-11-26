@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>注册 - Dadatata</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body style="display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; background:var(--bg);">
+  <div class="glass panel" style="width:100%; max-width:400px; padding:32px;">
+    <h1 style="font-size:28px; margin:0 0 8px; text-align:center; letter-spacing:2px;"><span style="color:var(--accent)">D</span>adatata</h1>
+    <p style="text-align:center; color:var(--text-2); font-size:13px; margin-bottom:24px;">创建你的专属工坊账号</p>
+
+    <label class="f">EYG 号 (唯一标识)</label>
+    <input id="eyg" type="text" placeholder="例如: eyg_12345" style="margin-bottom:12px;">
+    
+    <label class="f">昵称</label>
+    <input id="nick" type="text" placeholder="你的游戏ID或称呼" style="margin-bottom:12px;">
+    
+    <label class="f">邮箱</label>
+    <input id="email" type="email" placeholder="你的邮箱地址" style="margin-bottom:12px;">
+    
+    <label class="f">密码</label>
+    <input id="pass" type="password" placeholder="设置登录密码" style="margin-bottom:24px;">
+    
+    <button class="btn-primary" style="width:100%; margin-bottom:12px;" onclick="doRegister()">注 册</button>
+    <div style="text-align:center; font-size:13px;">
+      已有账号？ <a href="login.html" style="color:var(--accent); text-decoration:none;">去登录</a>
+    </div>
+  </div>
+
+<script>
+  async function doRegister() {
+    var eyg = document.getElementById("eyg").value.trim();
+    var nick = document.getElementById("nick").value.trim();
+    var email = document.getElementById("email").value.trim();
+    var pass = document.getElementById("pass").value;
+
+    if (!eyg || !nick || !pass) return alert("EYG 号、昵称和密码不能为空！");
+
+    try {
+      var res = await fetch('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eyg, nick, email, pass })
+      }).then(r => r.json());
+
+      if (res.error) return alert(res.error);
+      
+      alert("注册成功！即将跳转登录页。");
+      window.location.href = "login.html";
+    } catch(e) {
+      alert("网络请求失败，请确保已部署到 Cloudflare 并绑定了 KV。");
+    }
+  }
+</script>
+</body>
+</html>

@@ -7,107 +7,136 @@
 <style>
   /* 强制覆盖所有圆角 */
   .pack-card { position: relative; border-radius: 0 !important; }
-  
-  .create-btn {
-    text-decoration: none;
-    padding: 10px 20px;
-    border-radius: 0 !important; /* 纯直角 */
-    display: inline-block;
-    font-weight: 600;
-  }
-
+  .create-btn { text-decoration: none; padding: 10px 20px; border-radius: 0 !important; display: inline-block; font-weight: 600; }
   .pack-card .del-btn {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    background: transparent;
-    border: none;
-    color: var(--text-3);
-    font-size: 18px;
-    font-weight: bold;
-    padding: 4px 8px;
-    cursor: pointer;
-    transition: all 0.15s;
-    z-index: 10;
-    border-radius: 0 !important; /* 纯直角 */
-    box-shadow: none;
+    position: absolute; top: 12px; right: 12px; background: transparent; border: none;
+    color: var(--text-3); font-size: 18px; font-weight: bold; padding: 4px 8px;
+    cursor: pointer; transition: all 0.15s; z-index: 10; border-radius: 0 !important;
   }
-  
-  .pack-card .del-btn:hover {
-    background: #fee2e2;
-    color: #ef4444;
+  .pack-card .del-btn:hover { background: #fee2e2; color: #ef4444; }
+
+  /* 用户头像区域 */
+  .user-nav { display: flex; align-items: center; gap: 12px; cursor: pointer; position: relative; user-select: none; }
+  .user-avatar {
+    width: 40px; height: 40px; background: #fff; border: 1px solid var(--panel-border);
+    display: flex; align-items: center; justify-content: center; font-size: 24px;
   }
+  .user-name { font-weight: 600; font-size: 14px; }
+  .user-menu {
+    position: absolute; top: 50px; right: 0; background: #fff; border: 1px solid var(--panel-border);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 120px; display: none; z-index: 100;
+  }
+  .user-menu.open { display: block; }
+  .user-menu a { display: block; padding: 10px 16px; font-size: 13px; color: var(--text-2); text-decoration: none; cursor: pointer; }
+  .user-menu a:hover { background: #f4f4f5; color: var(--text); }
 </style>
 </head>
 <body>
 <div style="max-width: 1080px; margin: 40px auto; padding: 0 20px;">
-  <h1 style="font-size: 32px; margin-bottom: 8px; letter-spacing: 2px;"><span style="color:var(--accent)">D</span>adatata</h1>
-  <p style="color: var(--text-2); margin-bottom: 30px;">敲出你的 Minecraft 数据包</p>
   
+  <!-- 顶部栏 -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+    <div>
+      <h1 style="font-size: 32px; margin: 0; letter-spacing: 2px;"><span style="color:var(--accent)">D</span>adatata</h1>
+      <p style="color: var(--text-2); margin: 4px 0 0;">敲出你的 Minecraft 数据包</p>
+    </div>
+    
+    <!-- 用户信息 -->
+    <div class="user-nav" onclick="document.getElementById('uMenu').classList.toggle('open')">
+      <div class="user-avatar" id="uAvatar">👤</div>
+      <div class="user-name" id="uName">加载中...</div>
+      <div class="user-menu" id="uMenu">
+        <a onclick="changeAvatar(event)">更换头像</a>
+        <a onclick="DD.logout()" style="color:#ef4444;">退出登录</a>
+      </div>
+    </div>
+  </div>
+
   <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--panel-border); padding-bottom: 12px;">
     <h2 style="font-size: 18px; margin: 0;">我的数据包</h2>
     <a href="create.html" class="btn-primary create-btn">＋ 创建数据包</a>
   </div>
 
-  <!-- 列表容器 -->
   <div class="pack-grid" id="list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 24px;"></div>
 </div>
 
 <script src="js/data/versions.js"></script>
 <script src="js/core/common.js"></script>
 <script>
+  // 1. 拦截：检查登录状态
+  var currentUser = DD.getCurrentUser();
+  if (!currentUser) {
+    window.location.href = "login.html";
+  } else {
+    document.getElementById("uAvatar").textContent = currentUser.avatar || "👤";
+    document.getElementById("uName").textContent = currentUser.nick;
+  }
+
+  // 点击其他地方关闭菜单
+  document.addEventListener("click", function(e) {
+    if (!e.target.closest('.user-nav')) {
+      document.getElementById('uMenu').classList.remove('open');
+    }
+  });
+
+  // 2. 更换头像（调用 Cloudflare KV 接口）
+  window.changeAvatar = async function(e) {
+    e.stopPropagation();
+    var newAvatar = prompt("请输入新的头像 Emoji（例如：🐼，或者输入 👾）：", currentUser.avatar || "👤");
+    if (newAvatar && newAvatar.trim() !== "") {
+      try {
+        var res = await fetch('/api/avatar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eyg: currentUser.eyg, avatar: newAvatar.trim() })
+        }).then(r => r.json());
+
+        if (res.error) return alert(res.error);
+
+        // 更新本地缓存和界面
+        currentUser.avatar = newAvatar.trim();
+        DD.setCurrentUser(currentUser);
+        document.getElementById("uAvatar").textContent = newAvatar.trim();
+      } catch(err) {
+        alert("网络错误，头像更新失败。请确保已配置 KV 后端。");
+      }
+    }
+  };
+
+  // 3. 渲染数据包列表
   function renderList() {
     var packs = DD.getPacks();
     var html = "";
-    
     if (packs.length === 0) {
       html = '<p style="color:var(--text-3)">还没有数据包，点击右上方创建。</p>';
     } else {
       packs.forEach(function(p) {
-        // 把卡片变成一个带有 onclick 逻辑的 div，但是外层包裹跳转函数
         html += '<div class="glass pack-card" id="card-'+p.id+'">';
-        
-        // 删除按钮
         html += '<button class="del-btn" title="删除" onclick="deletePack(event, \'' + p.id + '\')">×</button>';
-        
-        // 跳转区域 (利用 a 标签包裹内容，避免 JS 跳转被拦截)
         html += '<a href="javascript:void(0)" onclick="enterPack(\'' + p.id + '\')" style="text-decoration:none; display:block; width:100%; height:100%;">';
         html += '<div class="name">' + DD.esc(p.name) + '</div>';
         html += '<div class="ns">' + p.namespace + ' · ' + DD.getVersion(p.versionIndex).label + '</div>';
         html += '<div style="margin-top:12px; font-size:12px; color:var(--text-3);">' + p.files.length + ' 个文件</div>';
-        html += '</a>';
-        
-        html += '</div>';
+        html += '</a></div>';
       });
     }
-    
     document.getElementById("list").innerHTML = html;
   }
 
-  // 进入工作区
+  // 4. 进入与删除
   window.enterPack = function(id) {
     try {
       DD.setActiveId(id);
       window.location.href = "workspace/recipe.html";
-    } catch(e) {
-      alert("跳转失败：" + e.message);
-    }
+    } catch(e) { alert("跳转失败：" + e.message); }
   };
 
-  // 删除数据包
   window.deletePack = function(e, id) {
-    e.preventDefault(); // 阻止默认行为
-    e.stopPropagation(); // 阻止冒泡
-    
+    e.preventDefault(); e.stopPropagation();
     if (!confirm("确定要彻底删除这个数据包吗？不可恢复！")) return;
-    
     var packs = DD.getPacks().filter(function(p) { return p.id !== id; });
     DD.savePacks(packs);
-    
-    if (DD.getActiveId() === id) {
-      localStorage.removeItem("dadatata_active");
-    }
-    
+    if (DD.getActiveId() === id) localStorage.removeItem("dadatata_active");
     renderList();
   };
 

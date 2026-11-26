@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>登录 - Dadatata</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body style="display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; background:var(--bg);">
+  <div class="glass panel" style="width:100%; max-width:400px; padding:32px;">
+    <h1 style="font-size:28px; margin:0 0 8px; text-align:center; letter-spacing:2px;"><span style="color:var(--accent)">D</span>adatata</h1>
+    <p style="text-align:center; color:var(--text-2); font-size:13px; margin-bottom:24px;">登录以敲出你的数据包</p>
+
+    <!-- 登录表单 -->
+    <div id="form-login">
+      <label class="f">EYG 号</label>
+      <input id="login-eyg" type="text" placeholder="输入你的 EYG 号" style="margin-bottom:12px;">
+      
+      <label class="f">密码</label>
+      <input id="login-pass" type="password" placeholder="输入密码" style="margin-bottom:8px;">
+      
+      <div style="text-align:right; margin-bottom:24px;">
+        <a href="javascript:void(0)" onclick="toggleForm('reset')" style="font-size:12px; color:var(--text-2); text-decoration:none;">Forget Password?</a>
+      </div>
+      
+      <button class="btn-primary" style="width:100%; margin-bottom:12px;" onclick="doLogin()">登 录</button>
+      <div style="text-align:center; font-size:13px;">
+        没有账号？ <a href="register.html" style="color:var(--accent); text-decoration:none;">去注册</a>
+      </div>
+    </div>
+
+    <!-- 重置密码表单 -->
+    <div id="form-reset" style="display:none;">
+      <p style="font-size:12px; color:var(--text-2); margin-bottom:16px;">通过验证你的 EYG 号和昵称来重置密码。</p>
+      <label class="f">EYG 号</label>
+      <input id="reset-eyg" type="text" placeholder="你的 EYG 号" style="margin-bottom:12px;">
+      
+      <label class="f">注册时的昵称</label>
+      <input id="reset-nick" type="text" placeholder="你的昵称" style="margin-bottom:12px;">
+      
+      <label class="f">新密码</label>
+      <input id="reset-pass" type="password" placeholder="输入新密码" style="margin-bottom:24px;">
+      
+      <button class="btn-primary" style="width:100%; margin-bottom:12px;" onclick="doReset()">重置密码</button>
+      <div style="text-align:center; font-size:13px;">
+        <a href="javascript:void(0)" onclick="toggleForm('login')" style="color:var(--text-2); text-decoration:none;">返回登录</a>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function toggleForm(type) {
+    document.getElementById("form-login").style.display = type === 'login' ? 'block' : 'none';
+    document.getElementById("form-reset").style.display = type === 'reset' ? 'block' : 'none';
+  }
+
+  async function doLogin() {
+    var eyg = document.getElementById("login-eyg").value.trim();
+    var pass = document.getElementById("login-pass").value;
+
+    if (!eyg || !pass) return alert("请输入 EYG 和密码");
+
+    try {
+      var res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eyg, pass })
+      }).then(r => r.json());
+
+      if (res.error) return alert(res.error);
+
+      // 把用户信息存到本地作为登录凭证
+      localStorage.setItem("dadatata_current_user", JSON.stringify(res.user));
+      window.location.href = "index.html";
+    } catch(e) {
+      alert("网络错误，请检查后端部署");
+    }
+  }
+
+  async function doReset() {
+    var eyg = document.getElementById("reset-eyg").value.trim();
+    var nick = document.getElementById("reset-nick").value.trim();
+    var newPass = document.getElementById("reset-pass").value;
+
+    if (!newPass) return alert("请输入新密码");
+
+    try {
+      var res = await fetch('/api/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eyg, nick, newPass })
+      }).then(r => r.json());
+
+      if (res.error) return alert(res.error);
+
+      alert("密码重置成功！请重新登录。");
+      document.getElementById("login-eyg").value = eyg;
+      toggleForm('login');
+    } catch(e) {
+      alert("网络错误");
+    }
+  }
+</script>
+</body>
+</html>
