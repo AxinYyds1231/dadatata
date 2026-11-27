@@ -13,10 +13,11 @@
 
   DD.logout = function() {
     localStorage.removeItem("dadatata_current_user");
+    localStorage.removeItem("dadatata_packs"); // 退出清空本地缓存
     window.location.href = "login.html";
   };
 
-  // ========== 数据包本地存储 ==========
+  // ========== 数据包本地+云端同步 ==========
   DD.getPacks = function() { 
     try { return JSON.parse(localStorage.getItem("dadatata_packs") || "[]"); } 
     catch(e) { return []; } 
@@ -24,8 +25,38 @@
   
   DD.savePacks = function(packs) { 
     localStorage.setItem("dadatata_packs", JSON.stringify(packs)); 
+    
+    // 异步推送到云端
+    var user = DD.getCurrentUser();
+    if (user) {
+      fetch('/api/save_packs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eyg: user.eyg, packs: packs })
+      }).catch(function(e){ console.log('云端同步失败', e); });
+    }
   };
-  
+
+  // 登录后拉取云端数据（覆盖本地）
+  DD.syncFromCloud = async function() {
+    var user = DD.getCurrentUser();
+    if (!user) return;
+    try {
+      var res = await fetch('/api/get_packs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eyg: user.eyg })
+      }).then(r => r.json());
+      
+      if (res.packs && res.packs.length > 0) {
+        localStorage.setItem("dadatata_packs", JSON.stringify(res.packs));
+      } else if (res.packs && res.packs.length === 0 && DD.getPacks().length > 0) {
+        // 如果云端没有，但本地有（首次同步），推本地上去
+        DD.savePacks(DD.getPacks());
+      }
+    } catch(e) { console.log('拉取云端数据失败'); }
+  };
+
   DD.getActiveId = function() { return localStorage.getItem("dadatata_active") || ""; };
   DD.setActiveId = function(id) { localStorage.setItem("dadatata_active", id); };
   
@@ -58,7 +89,7 @@
     });
   };
 
-  // ========== 工作区 UI 初始化 ==========
+  // ========== 工作区 UI ==========
   DD.initWorkspace = function(currentTab) {
     var pack = DD.getActivePack();
     if (!pack) { 
@@ -78,7 +109,8 @@
         { id: "recipe", name: "配方", url: "recipe.html", icon: "⚒" },
         { id: "loot", name: "战利品", url: "loot.html", icon: "🎲" },
         { id: "item", name: "物品", url: "item.html", icon: "◆" },
-        { id: "advancement", name: "进度", url: "advancement.html", icon: "🏆" }
+        { id: "advancement", name: "进度", url: "advancement.html", icon: "🏆" },
+        { id: "function", name: "函数", url: "function.html", icon: "⚡" } // 新增
       ];
       var navHtml = "";
       for (var i=0; i<tabs.length; i++) {
@@ -94,12 +126,11 @@
       headerInfo.innerHTML = '<img class="pack-icon-small" src="' + iconSrc + '"><div class="pack-meta"><h4>' + DD.esc(pack.name) + '</h4><p>' + DD.esc(pack.description || '暂无简介') + '</p></div>';
       headerInfo.onclick = function() { openPackModal(pack); };
     }
-    
     return true;
   };
 
-  // ========== 保存文件 ==========
-  DD.saveFile = function(kind, fileName, jsonObj) {
+  // ========== 保存文件 (支持 mcfunction) ==========
+  DD.saveFile = function(kind, fileName, dataObj, isRawText) {
     var packs = DD.getPacks(); 
     var id = DD.getActiveId(); 
     var pack = null;
@@ -109,23 +140,56 @@
     if (!pack) return { ok: false, msg: "找不到数据包" };
 
     var v = DD.getVersion(pack.versionIndex);
-    var dir = "";
-    if (kind === "recipe") dir = v.singular ? "recipe" : "recipes";
-    else if (kind === "loot") dir = v.singular ? "loot_table" : "loot_tables";
-    else if (kind === "advancement") dir = v.singular ? "advancement" : "advancements";
-    else if (kind === "item") dir = "item";
-    
-    var path = "data/" + pack.namespace + "/" + dir + "/" + fileName + ".json";
+    var path = "", content = "";
+
+    if (kind === "function") {
+      path = "data/" + pack.namespace + "/function/" + fileName + ".mcfunction";
+      content = dataObj; // 纯文本
+    } else {
+      var dir = "";
+      if (kind === "recipe") dir = v.singular ? "recipe" : "recipes";
+      else if (kind === "loot") dir = v.singular ? "loot_table" : "loot_tables";
+      else if (kind === "advancement") dir = v.singular ? "advancement" : "advancements";
+      else if (kind === "item") dir = "item";
+      path = "data/" + pack.namespace + "/" + dir + "/" + fileName + ".json";
+      content = JSON.stringify(dataObj, null, 2);
+    }
+
     for (var j=0; j<pack.files.length; j++) {
       if (pack.files[j].path === path) return { ok: false, msg: "已存在同名文件：" + path };
     }
     
-    pack.files.push({ path: path, kind: kind, content: JSON.stringify(jsonObj, null, 2) });
+    pack.files.push({ path: path, kind: kind, content: content });
+
+    // 自动生成 load / tick 标签
+    if (kind === "function" && (fileName === "load" || fileName === "tick")) {
+      var tagPath = "data/minecraft/tags/function/" + fileName + ".json";
+      var tagContent = JSON.stringify({ values: [pack.namespace + ":" + fileName] }, null, 2);
+      var tagExists = false;
+      for (var k=0; k<pack.files.length; k++) {
+        if (pack.files[k].path === tagPath) {
+          tagExists = true;
+          var existingVals = JSON.parse(pack.files[k].content).values || [];
+          if (existingVals.indexOf(pack.namespace + ":" + fileName) === -1) {
+            existingVals.push(pack.namespace + ":" + fileName);
+            pack.files[k].content = JSON.stringify({ values: existingVals }, null, 2);
+          }
+          break;
+        }
+      }
+      if (!tagExists) {
+        pack.files.push({ path: tagPath, kind: "tag", content: tagContent });
+      }
+    }
+
     DD.savePacks(packs);
     return { ok: true, path: path };
   };
 
-  // ========== 物品下拉框 ==========
+  // ... 省略原有的下拉框、树状图、弹窗和下载逻辑（保持不变即可） ...
+  // (如果你之前的 common.js 是完整的，请只把上面的 user sync、savePacks、saveFile 替换进去)
+  
+  // 这里为了确保你代码不断层，把剩下的补全：
   DD.initItemInput = function(input, drop, onSelect) {
     if (!input || !drop) return;
     input.onfocus = input.oninput = function() {
@@ -138,10 +202,8 @@
       drop.classList.add("open");
       drop.querySelectorAll(".opt[data-id]").forEach(function(el) {
         el.onmousedown = function(e) { 
-          e.preventDefault(); 
-          input.value = this.getAttribute("data-id"); 
-          onSelect(this.getAttribute("data-id")); 
-          drop.classList.remove("open"); 
+          e.preventDefault(); input.value = this.getAttribute("data-id"); 
+          onSelect(this.getAttribute("data-id")); drop.classList.remove("open"); 
         };
       });
     };
@@ -149,17 +211,12 @@
     input.onblur = function() { setTimeout(function(){ drop.classList.remove("open"); }, 150); };
   };
 
-  // ========== 树状目录 ==========
   DD.renderTree = function() {
-    var pack = DD.getActivePack(); 
-    var el = document.getElementById("tree-preview");
+    var pack = DD.getActivePack(); var el = document.getElementById("tree-preview");
     if (!el || !pack) return;
     var v = DD.getVersion(pack.versionIndex);
-    var dirs = { recipe: [], advancement: [], item: [], loot: [] };
-    pack.files.forEach(function(f) {
-      var name = f.path.split("/").pop(); 
-      if (dirs[f.kind]) dirs[f.kind].push(name);
-    });
+    var dirs = { recipe: [], advancement: [], item: [], loot: [], function: [], tag: [] };
+    pack.files.forEach(function(f) { var name = f.path.split("/").pop(); if (dirs[f.kind]) dirs[f.kind].push(name); });
 
     var html = '<ul class="tree-root"><li class="tree-node"><span class="tree-item"><span class="tree-icon">📦</span><span class="tree-folder">' + pack.namespace + '.zip</span></span><ul>';
     html += '<li class="tree-node"><span class="tree-item"><span class="tree-icon">📄</span><span class="tree-file">pack.mcmeta</span></span></li>';
@@ -170,6 +227,7 @@
       html += '<li class="tree-node"><span class="tree-item"><span class="tree-icon">📁</span><span class="tree-folder">' + pack.namespace + '</span></span><ul>';
       var kinds = [
         { key: "advancement", dir: v.singular ? "advancement" : "advancements" },
+        { key: "function", dir: "function" },
         { key: "item", dir: "item" },
         { key: "loot", dir: v.singular ? "loot_table" : "loot_tables" },
         { key: "recipe", dir: v.singular ? "recipe" : "recipes" }
@@ -186,7 +244,6 @@
     el.innerHTML = html + '</ul></li></ul>';
   };
 
-  // ========== 弹窗编辑 (数据包信息) ==========
   function openPackModal(pack) {
     var modal = document.getElementById("pack-modal");
     if (!modal) return;
@@ -234,7 +291,6 @@
     if (!e.target.closest(".item-wrap")) document.querySelectorAll(".dropdown").forEach(function(d) { d.classList.remove("open"); });
   });
 
-  // ========== 导出 ZIP ==========
   DD.downloadZip = function() {
     var pack = DD.getActivePack(); if (!pack) return;
     var v = DD.getVersion(pack.versionIndex);

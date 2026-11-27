@@ -70,7 +70,7 @@
 
   window.changeAvatar = async function(e) {
     e.stopPropagation();
-    var newAvatar = prompt("请输入新的头像 Emoji（例如：🐼）：", currentUser.avatar || "👤");
+    var newAvatar = prompt("请输入新的头像字符（可以是emoji，例如：🐼）：", currentUser.avatar || "👤");
     if (newAvatar && newAvatar.trim() !== "") {
       try {
         var res = await fetch('/api/avatar', {
