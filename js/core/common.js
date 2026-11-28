@@ -13,48 +13,85 @@
 
   DD.logout = function() {
     localStorage.removeItem("dadatata_current_user");
-    localStorage.removeItem("dadatata_packs"); // 退出清空本地缓存
+    localStorage.removeItem("dadatata_active");
     window.location.href = "login.html";
   };
 
   // ========== 数据包本地+云端同步 ==========
+  var syncTimer = null;
+  
   DD.getPacks = function() { 
-    try { return JSON.parse(localStorage.getItem("dadatata_packs") || "[]"); } 
+    var user = DD.getCurrentUser();
+    var key = user ? "dadatata_packs_" + user.eyg : "dadatata_packs_guest";
+    try { return JSON.parse(localStorage.getItem(key) || "[]"); } 
     catch(e) { return []; } 
   };
   
   DD.savePacks = function(packs) { 
-    localStorage.setItem("dadatata_packs", JSON.stringify(packs)); 
-    
-    // 异步推送到云端
     var user = DD.getCurrentUser();
+    var key = user ? "dadatata_packs_" + user.eyg : "dadatata_packs_guest";
+    localStorage.setItem(key, JSON.stringify(packs)); 
+    
+    // 异步推送到云端 KV
     if (user) {
-      fetch('/api/save_packs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eyg: user.eyg, packs: packs })
-      }).catch(function(e){ console.log('云端同步失败', e); });
+      var statusEl = document.getElementById("sync-status");
+      if (statusEl) statusEl.innerHTML = "☁️ 同步中...";
+
+      // 防抖：如果用户连续快速修改，等他不操作 500ms 后再发请求
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(async function() {
+        try {
+          var res = await fetch('/api/save_packs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ eyg: user.eyg, packs: packs })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          
+          if (statusEl) statusEl.innerHTML = "✅ 已同步至云端";
+        } catch(e) {
+          console.error("云端同步失败", e);
+          if (statusEl) statusEl.innerHTML = "❌ 同步失败";
+        }
+      }, 500);
     }
   };
 
-  // 登录后拉取云端数据（覆盖本地）
+  // 登录后拉取云端数据
   DD.syncFromCloud = async function() {
     var user = DD.getCurrentUser();
     if (!user) return;
+    var key = "dadatata_packs_" + user.eyg;
+    var statusEl = document.getElementById("sync-status");
+    if (statusEl) statusEl.innerHTML = "☁️ 获取云端...";
+
     try {
       var res = await fetch('/api/get_packs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ eyg: user.eyg })
-      }).then(r => r.json());
+      });
       
-      if (res.packs && res.packs.length > 0) {
-        localStorage.setItem("dadatata_packs", JSON.stringify(res.packs));
-      } else if (res.packs && res.packs.length === 0 && DD.getPacks().length > 0) {
-        // 如果云端没有，但本地有（首次同步），推本地上去
-        DD.savePacks(DD.getPacks());
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var data = await res.json();
+      
+      var cloudPacks = data.packs || [];
+      var localPacks = DD.getPacks();
+
+      // 核心逻辑：如果云端有数据，无条件覆盖本地
+      if (cloudPacks.length > 0) {
+        localStorage.setItem(key, JSON.stringify(cloudPacks));
+      } 
+      // 如果云端是空的，但本地有（比如刚建的新号），就把本地的推送到云端
+      else if (localPacks.length > 0) {
+        DD.savePacks(localPacks);
       }
-    } catch(e) { console.log('拉取云端数据失败'); }
+      
+      if (statusEl) statusEl.innerHTML = "✅ 已同步";
+    } catch(e) {
+      console.error("拉取云端失败", e);
+      if (statusEl) statusEl.innerHTML = "❌ 网络错误";
+    }
   };
 
   DD.getActiveId = function() { return localStorage.getItem("dadatata_active") || ""; };
@@ -89,47 +126,7 @@
     });
   };
 
-  // ========== 工作区 UI ==========
-  DD.initWorkspace = function(currentTab) {
-    var pack = DD.getActivePack();
-    if (!pack) { 
-      alert("未找到活动数据包，请回主页重新创建。"); 
-      window.location.href = "../index.html"; 
-      return false; 
-    }
-
-    var bc = document.getElementById("app-breadcrumb");
-    if (bc) {
-      bc.innerHTML = '<a href="../index.html">主页</a> <span>/</span> <span class="cur">' + DD.esc(pack.name) + '</span> <span>/</span> <span class="cur">' + currentTab + '</span>';
-    }
-
-    var nav = document.getElementById("app-sidebar");
-    if (nav) {
-      var tabs = [
-        { id: "recipe", name: "配方", url: "recipe.html", icon: "⚒" },
-        { id: "loot", name: "战利品", url: "loot.html", icon: "🎲" },
-        { id: "item", name: "物品", url: "item.html", icon: "◆" },
-        { id: "advancement", name: "进度", url: "advancement.html", icon: "🏆" },
-        { id: "function", name: "函数", url: "function.html", icon: "⚡" } // 新增
-      ];
-      var navHtml = "";
-      for (var i=0; i<tabs.length; i++) {
-        var t = tabs[i];
-        navHtml += '<a href="' + t.url + '" class="side-tile ' + (t.id === currentTab ? 'active' : '') + '"><span class="tile-icon">' + t.icon + '</span><span>' + t.name + '</span></a>';
-      }
-      nav.innerHTML = navHtml;
-    }
-
-    var headerInfo = document.getElementById("header-pack-info");
-    if (headerInfo) {
-      var iconSrc = pack.icon || 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="%23f4f4f5"><rect width="32" height="32" rx="0"/></svg>';
-      headerInfo.innerHTML = '<img class="pack-icon-small" src="' + iconSrc + '"><div class="pack-meta"><h4>' + DD.esc(pack.name) + '</h4><p>' + DD.esc(pack.description || '暂无简介') + '</p></div>';
-      headerInfo.onclick = function() { openPackModal(pack); };
-    }
-    return true;
-  };
-
-  // ========== 保存文件 (支持 mcfunction) ==========
+  // ========== 保存文件 ==========
   DD.saveFile = function(kind, fileName, dataObj, isRawText) {
     var packs = DD.getPacks(); 
     var id = DD.getActiveId(); 
@@ -144,7 +141,7 @@
 
     if (kind === "function") {
       path = "data/" + pack.namespace + "/function/" + fileName + ".mcfunction";
-      content = dataObj; // 纯文本
+      content = dataObj;
     } else {
       var dir = "";
       if (kind === "recipe") dir = v.singular ? "recipe" : "recipes";
@@ -161,7 +158,6 @@
     
     pack.files.push({ path: path, kind: kind, content: content });
 
-    // 自动生成 load / tick 标签
     if (kind === "function" && (fileName === "load" || fileName === "tick")) {
       var tagPath = "data/minecraft/tags/function/" + fileName + ".json";
       var tagContent = JSON.stringify({ values: [pack.namespace + ":" + fileName] }, null, 2);
@@ -186,10 +182,7 @@
     return { ok: true, path: path };
   };
 
-  // ... 省略原有的下拉框、树状图、弹窗和下载逻辑（保持不变即可） ...
-  // (如果你之前的 common.js 是完整的，请只把上面的 user sync、savePacks、saveFile 替换进去)
-  
-  // 这里为了确保你代码不断层，把剩下的补全：
+  // (下拉框、目录树、ZIP下载、弹窗等其余代码保持不变，请保留你本地原有的这部分代码)
   DD.initItemInput = function(input, drop, onSelect) {
     if (!input || !drop) return;
     input.onfocus = input.oninput = function() {
