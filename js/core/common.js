@@ -1,7 +1,7 @@
 (function() {
   window.DD = window.DD || {};
 
-  // ========== 用户系统 ==========
+  // ========== 1. 用户系统 ==========
   DD.getCurrentUser = function() {
     try { return JSON.parse(localStorage.getItem("dadatata_current_user") || "null"); } 
     catch(e) { return null; }
@@ -17,7 +17,7 @@
     window.location.href = "login.html";
   };
 
-  // ========== 数据包本地+云端同步 ==========
+  // ========== 2. 数据包云端同步 ==========
   var syncTimer = null;
   
   DD.getPacks = function() { 
@@ -32,12 +32,10 @@
     var key = user ? "dadatata_packs_" + user.eyg : "dadatata_packs_guest";
     localStorage.setItem(key, JSON.stringify(packs)); 
     
-    // 异步推送到云端 KV
     if (user) {
       var statusEl = document.getElementById("sync-status");
       if (statusEl) statusEl.innerHTML = "☁️ 同步中...";
 
-      // 防抖：如果用户连续快速修改，等他不操作 500ms 后再发请求
       clearTimeout(syncTimer);
       syncTimer = setTimeout(async function() {
         try {
@@ -47,8 +45,7 @@
             body: JSON.stringify({ eyg: user.eyg, packs: packs })
           });
           if (!res.ok) throw new Error("HTTP " + res.status);
-          
-          if (statusEl) statusEl.innerHTML = "✅ 已同步至云端";
+          if (statusEl) statusEl.innerHTML = "✅ 已同步";
         } catch(e) {
           console.error("云端同步失败", e);
           if (statusEl) statusEl.innerHTML = "❌ 同步失败";
@@ -57,7 +54,6 @@
     }
   };
 
-  // 登录后拉取云端数据
   DD.syncFromCloud = async function() {
     var user = DD.getCurrentUser();
     if (!user) return;
@@ -78,12 +74,9 @@
       var cloudPacks = data.packs || [];
       var localPacks = DD.getPacks();
 
-      // 核心逻辑：如果云端有数据，无条件覆盖本地
       if (cloudPacks.length > 0) {
         localStorage.setItem(key, JSON.stringify(cloudPacks));
-      } 
-      // 如果云端是空的，但本地有（比如刚建的新号），就把本地的推送到云端
-      else if (localPacks.length > 0) {
+      } else if (localPacks.length > 0) {
         DD.savePacks(localPacks);
       }
       
@@ -111,7 +104,7 @@
     return window.DD_VERSIONS[idx] || window.DD_VERSIONS[window.DD_DEFAULT_VERSION];
   };
 
-  // ========== 通用工具 ==========
+  // ========== 3. 通用工具 ==========
   DD.esc = function(s) { 
     return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); 
   };
@@ -126,7 +119,47 @@
     });
   };
 
-  // ========== 保存文件 ==========
+  // ========== 4. 工作区 UI 初始化 ==========
+  DD.initWorkspace = function(currentTab) {
+    var pack = DD.getActivePack();
+    if (!pack) { 
+      alert("未找到活动数据包，请回主页重新创建。"); 
+      window.location.href = "../index.html"; 
+      return false; 
+    }
+
+    var bc = document.getElementById("app-breadcrumb");
+    if (bc) {
+      bc.innerHTML = '<a href="../index.html">主页</a> <span>/</span> <span class="cur">' + DD.esc(pack.name) + '</span> <span>/</span> <span class="cur">' + currentTab + '</span>';
+    }
+
+    var nav = document.getElementById("app-sidebar");
+    if (nav) {
+      var tabs = [
+        { id: "recipe", name: "配方", url: "recipe.html", icon: "⚒" },
+        { id: "loot", name: "战利品", url: "loot.html", icon: "🎲" },
+        { id: "item", name: "物品", url: "item.html", icon: "◆" },
+        { id: "advancement", name: "进度", url: "advancement.html", icon: "🏆" },
+        { id: "function", name: "函数", url: "function.html", icon: "⚡" } 
+      ];
+      var navHtml = "";
+      for (var i=0; i<tabs.length; i++) {
+        var t = tabs[i];
+        navHtml += '<a href="' + t.url + '" class="side-tile ' + (t.id === currentTab ? 'active' : '') + '"><span class="tile-icon">' + t.icon + '</span><span>' + t.name + '</span></a>';
+      }
+      nav.innerHTML = navHtml;
+    }
+
+    var headerInfo = document.getElementById("header-pack-info");
+    if (headerInfo) {
+      var iconSrc = pack.icon || 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="%23f4f4f5"><rect width="32" height="32" rx="0"/></svg>';
+      headerInfo.innerHTML = '<img class="pack-icon-small" src="' + iconSrc + '"><div class="pack-meta"><h4>' + DD.esc(pack.name) + '</h4><p>' + DD.esc(pack.description || '暂无简介') + '</p></div>';
+      headerInfo.onclick = function() { openPackModal(pack); };
+    }
+    return true;
+  };
+
+  // ========== 5. 保存文件 ==========
   DD.saveFile = function(kind, fileName, dataObj, isRawText) {
     var packs = DD.getPacks(); 
     var id = DD.getActiveId(); 
@@ -182,7 +215,7 @@
     return { ok: true, path: path };
   };
 
-  // (下拉框、目录树、ZIP下载、弹窗等其余代码保持不变，请保留你本地原有的这部分代码)
+  // ========== 6. 物品下拉框 ==========
   DD.initItemInput = function(input, drop, onSelect) {
     if (!input || !drop) return;
     input.onfocus = input.oninput = function() {
@@ -204,6 +237,7 @@
     input.onblur = function() { setTimeout(function(){ drop.classList.remove("open"); }, 150); };
   };
 
+  // ========== 7. 树状目录 ==========
   DD.renderTree = function() {
     var pack = DD.getActivePack(); var el = document.getElementById("tree-preview");
     if (!el || !pack) return;
@@ -237,6 +271,7 @@
     el.innerHTML = html + '</ul></li></ul>';
   };
 
+  // ========== 8. 弹窗与 ZIP 下载 ==========
   function openPackModal(pack) {
     var modal = document.getElementById("pack-modal");
     if (!modal) return;
