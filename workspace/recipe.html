@@ -12,6 +12,7 @@
   <button class="btn-primary" style="margin-left: 12px;" onclick="DD.downloadZip()">下载 .zip</button>
 </header>
 
+<!-- 数据包信息修改弹窗 -->
 <div class="modal-overlay" id="pack-modal">
   <div class="modal-content">
     <h3 style="margin-top:0;">数据包设置</h3>
@@ -42,87 +43,58 @@
   <main class="glass panel">
     <h2>配方生成器</h2>
     
-    <label style="font-size:13px; font-weight:600;">配方类型</label>
-    <select id="recipeType" style="margin-top:6px; margin-bottom:16px;">
-      <option value="crafting_shaped">有序合成</option>
-      <option value="crafting_shapeless">无序合成</option>
-      <option value="smelting">熔炉烧炼</option>
-      <option value="blasting">高炉烧炼</option>
-      <option value="smoking">烟熏炉</option>
-      <option value="campfire_cooking">营火烹饪</option>
-      <option value="stonecutting">切石机</option>
-      <option value="smithing_transform">锻造台转换</option>
-      <option value="smithing_trim">锻造台纹饰</option>
-    </select>
+    <div style="display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap;" id="typeSeg">
+      <button class="btn-primary" data-type="crafting_shaped">有序合成</button>
+      <button class="btn-ghost" data-type="crafting_shapeless">无序合成</button>
+      <button class="btn-ghost" data-type="smelting">熔炉</button>
+      <button class="btn-ghost" data-type="blasting">高炉</button>
+      <button class="btn-ghost" data-type="smoking">烟熏</button>
+      <button class="btn-ghost" data-type="campfire_cooking">营火</button>
+      <button class="btn-ghost" data-type="stonecutting">切石机</button>
+    </div>
 
-    <!-- 动态表单区域 -->
-    <div id="formArea">
-      <!-- 有序合成网格 -->
-      <div id="shapedArea">
-        <label style="font-size:13px; font-weight:600;">合成网格</label>
-        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; max-width:280px; margin-top:8px;" id="grid">
-          <div class="item-wrap"><input id="g0" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
-          <div class="item-wrap"><input id="g1" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
-          <div class="item-wrap"><input id="g2" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
-          <div class="item-wrap"><input id="g3" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
-          <div class="item-wrap"><input id="g4" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
-          <div class="item-wrap"><input id="g5" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
-          <div class="item-wrap"><input id="g6" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
-          <div class="item-wrap"><input id="g7" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
-          <div class="item-wrap"><input id="g8" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
-        </div>
-      </div>
-
-      <!-- 无序合成材料列表 -->
-      <div id="shapelessArea" style="display:none;">
-        <label style="font-size:13px; font-weight:600;">材料列表</label>
-        <div id="ingList" style="margin-top:8px;"></div>
-        <button class="btn-ghost btn-sm" style="margin-top:8px;" onclick="addIng()">＋ 添加材料</button>
-      </div>
-
-      <!-- 烧炼/切石/锻造输入 -->
-      <div id="inputArea" style="display:none; margin-top:16px;">
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-          <div>
-            <label id="inputLabel" style="font-size:13px; font-weight:600;">输入物品</label>
-            <div class="item-wrap" style="margin-top:6px;">
-              <input id="inpItem" type="text" placeholder="选择或输入物品" autocomplete="off">
-              <div class="dropdown" id="dropInp"></div>
-            </div>
-          </div>
-          <div id="extraInputArea" style="display:none;">
-            <label id="extraInputLabel" style="font-size:13px; font-weight:600;">额外物品</label>
-            <div class="item-wrap" style="margin-top:6px;">
-              <input id="inpExtra" type="text" placeholder="选择或输入物品" autocomplete="off">
-              <div class="dropdown" id="dropExtra"></div>
-            </div>
-          </div>
-        </div>
-        <div id="cookExpArea" style="margin-top:12px;">
-          <label style="font-size:13px; font-weight:600;">经验值 (Experience)</label>
-          <input id="cookExp" type="number" value="0.1" step="0.1" min="0" style="margin-top:6px;">
-        </div>
+    <div id="sec-shaped">
+      <label style="font-size:13px; font-weight:600;">合成网格</label>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; max-width:280px; margin-top:8px;" id="grid">
+        <div class="item-wrap"><input id="g0" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
+        <div class="item-wrap"><input id="g1" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
+        <div class="item-wrap"><input id="g2" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
+        <div class="item-wrap"><input id="g3" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
+        <div class="item-wrap"><input id="g4" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
+        <div class="item-wrap"><input id="g5" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
+        <div class="item-wrap"><input id="g6" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
+        <div class="item-wrap"><input id="g7" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
+        <div class="item-wrap"><input id="g8" type="text" placeholder="空" autocomplete="off"><div class="dropdown"></div></div>
       </div>
     </div>
 
-    <!-- 统一输出与解锁设置 -->
+    <div id="sec-shapeless" style="display:none;">
+      <label style="font-size:13px; font-weight:600;">材料列表</label>
+      <div id="ingList"></div>
+      <button class="btn-ghost btn-sm" style="margin-top:8px;" onclick="addIng()">＋ 添加材料</button>
+    </div>
+
+    <div id="sec-cooking" style="display:none;">
+      <label style="font-size:13px; font-weight:600;">输入物品</label>
+      <div class="item-wrap" style="margin-top:8px;">
+        <input id="inpCook" type="text" placeholder="选择或输入物品" autocomplete="off">
+        <div class="dropdown" id="dropCook"></div>
+      </div>
+      <div id="cookExpWrap" style="margin-top:12px;">
+        <label style="font-size:13px; font-weight:600;">经验值</label>
+        <input id="cookExp" type="number" value="0.1" step="0.1" min="0">
+      </div>
+    </div>
+
     <label style="font-size:13px; font-weight:600; margin-top:24px; display:block; border-top:1px solid var(--panel-border); padding-top:16px;">结果物品</label>
-    <div style="display:flex; gap:12px; margin-top:8px;">
-      <div class="item-wrap" style="flex:2;">
+    <div class="row" style="display:flex; gap:12px; margin-top:8px;">
+      <div class="item-wrap" style="flex:2">
         <input id="resItem" type="text" placeholder="选择或输入物品" autocomplete="off">
         <div class="dropdown" id="dropRes"></div>
       </div>
-      <div style="flex:1;"><input id="resCount" type="number" value="1" min="1" max="64" placeholder="数量"></div>
+      <div style="flex:1"><input id="resCount" type="number" value="1" min="1" max="64" placeholder="数量"></div>
     </div>
-
-    <!-- 配方解锁条件 -->
-    <label style="font-size:13px; font-weight:600; margin-top:16px; display:block;">解锁条件 (Recipe Book)</label>
-    <select id="unlockType" style="margin-top:6px; margin-bottom:16px;">
-      <option value="">默认（始终解锁）</option>
-      <option value="player_in_water">入水后解锁</option>
-      <option value="inventory_changed">拥有特定物品时解锁</option>
-    </select>
-
+    
     <div style="margin-top: 24px; border-top: 1px solid var(--panel-border); padding-top: 20px; display: flex; gap: 12px;">
       <input id="fileName" type="text" placeholder="文件名 (留空自动生成)" style="flex:1; min-width:0;">
       <button class="btn-primary" id="addBtn">添加到包</button>
@@ -141,62 +113,23 @@
 <script src="../js/data/items.js"></script>
 <script src="../js/core/common.js"></script>
 <script>
+  // 捕获页面所有报错，防止白屏死机
+  window.onerror = function(msg, url, line) {
+    alert("发生代码错误，请检查 F12 控制台：\n" + msg + "\n位置：" + url + " 第 " + line + " 行");
+    return false;
+  };
+
   window.onload = function() {
+    // 如果初始化失败（比如没建包直接打开这个页面），直接中止
+    if (!window.DD) { alert("common.js 加载失败"); return; }
     if (!DD.initWorkspace("配方")) return;
+    
     var pack = DD.getActivePack();
     var v = DD.getVersion(pack.versionIndex);
     
-    var S = { 
-      type: "crafting_shaped", 
-      grid: Array(9).fill(""), 
-      ings: [""], 
-      inpItem: "", inpExtra: "", cookExp: 0.1,
-      res: "", resCount: 1,
-      unlockType: ""
-    };
+    var S = { type: "crafting_shaped", grid: Array(9).fill(""), ings: [""], cookInp: "", cookExp: 0.1, res: "", resCount: 1 };
 
-    // 动态切换表单
-    document.getElementById("recipeType").onchange = function() {
-      S.type = this.value;
-      
-      // 隐藏所有区域
-      document.getElementById("shapedArea").style.display = "none";
-      document.getElementById("shapelessArea").style.display = "none";
-      document.getElementById("inputArea").style.display = "none";
-      
-      var inputLabel = document.getElementById("inputLabel");
-      var extraArea = document.getElementById("extraInputArea");
-      var extraLabel = document.getElementById("extraInputLabel");
-      var cookExpArea = document.getElementById("cookExpArea");
-      
-      extraArea.style.display = "none";
-      cookExpArea.style.display = "none";
-
-      if (S.type === "crafting_shaped") {
-        document.getElementById("shapedArea").style.display = "block";
-      } else if (S.type === "crafting_shapeless") {
-        document.getElementById("shapelessArea").style.display = "block";
-      } else if (S.type === "smithing_transform") {
-        document.getElementById("inputArea").style.display = "block";
-        inputLabel.textContent = "模板物品 (Template)";
-        extraArea.style.display = "block";
-        extraLabel.textContent = "附加物品 (Addition)";
-      } else if (S.type === "smithing_trim") {
-        document.getElementById("inputArea").style.display = "block";
-        inputLabel.textContent = "基础物品 (Base)";
-        extraArea.style.display = "block";
-        extraLabel.textContent = "纹饰材料 (Addition)";
-      } else {
-        document.getElementById("inputArea").style.display = "block";
-        inputLabel.textContent = "输入物品";
-        if (S.type === "smelting" || S.type === "blasting" || S.type === "smoking" || S.type === "campfire_cooking") {
-          cookExpArea.style.display = "block";
-        }
-      }
-      update();
-    };
-
-    // 绑定网格
+    // 初始化下拉框
     for (var i=0; i<9; i++) {
       (function(idx) {
         var inp = document.getElementById("g" + idx); var drop = inp.nextElementSibling;
@@ -219,25 +152,30 @@
     window.removeIng = function(idx) { S.ings.splice(idx, 1); if(!S.ings.length) S.ings.push(""); renderIngs(); update(); };
     renderIngs();
 
-    DD.initItemInput(document.getElementById("inpItem"), document.getElementById("dropInp"), function(v){ S.inpItem = v; update(); });
-    DD.initItemInput(document.getElementById("inpExtra"), document.getElementById("dropExtra"), function(v){ S.inpExtra = v; update(); });
-    DD.initItemInput(document.getElementById("resItem"), document.getElementById("dropRes"), function(v){ S.res = v; update(); });
-
+    DD.initItemInput(document.getElementById("inpCook"), document.getElementById("dropCook"), function(v){ S.cookInp = v; update(); });
     document.getElementById("cookExp").oninput = function(){ S.cookExp = parseFloat(this.value)||0; update(); };
+    DD.initItemInput(document.getElementById("resItem"), document.getElementById("dropRes"), function(v){ S.res = v; update(); });
     document.getElementById("resCount").oninput = function(){ S.resCount = parseInt(this.value)||1; update(); };
-    document.getElementById("unlockType").onchange = function(){ S.unlockType = this.value; update(); };
     document.getElementById("fileName").oninput = update;
+
+    document.getElementById("typeSeg").onclick = function(e) {
+      if (e.target.tagName !== "BUTTON") return;
+      this.querySelectorAll("button").forEach(function(b){ b.className = "btn-ghost"; });
+      e.target.className = "btn-primary";
+      S.type = e.target.getAttribute("data-type");
+      document.getElementById("sec-shaped").style.display = S.type === "crafting_shaped" ? "block" : "none";
+      document.getElementById("sec-shapeless").style.display = S.type === "crafting_shapeless" ? "block" : "none";
+      document.getElementById("sec-cooking").style.display = (S.type !== "crafting_shaped" && S.type !== "crafting_shapeless") ? "block" : "none";
+      document.getElementById("cookExpWrap").style.display = (S.type === "stonecutting") ? "none" : "block";
+      update();
+    };
 
     function normId(id) { id = (id||"").trim(); return id ? (id.indexOf(":") > -1 ? id : "minecraft:" + id) : ""; }
     function ing(id) { id = normId(id); return id ? (v.useId ? id : {item:id}) : null; }
     function stack(id, c) { id = normId(id); if (!id) return null; var o = {}; if (v.useId) o.id = id; else o.item = id; if (c > 1) o.count = c; return o; }
 
     function getJson() {
-      var res = stack(S.res, S.resCount); 
-      if (!res) return null;
-
-      var recipe = {};
-      
+      var res = stack(S.res, S.resCount); if (!res) return null;
       if (S.type === "crafting_shaped") {
         var letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", map = {}, key = {}, seq = 0, rows = [];
         for (var r = 0; r < 3; r++) {
@@ -256,46 +194,23 @@
         var minC = 3, maxC = -1;
         rows.forEach(function(r) { for(var i=0; i<r.length; i++) if(r[i] !== " ") { if(i<minC) minC=i; if(i>maxC) maxC=i; } });
         rows = rows.map(function(r){ return r.slice(minC, maxC+1); });
-        recipe = { type: "minecraft:crafting_shaped", pattern: rows, key: key, result: res };
+        return { type: "minecraft:crafting_shaped", pattern: rows, key: key, result: res };
       }
       
-      else if (S.type === "crafting_shapeless") {
+      if (S.type === "crafting_shapeless") {
         var ings = S.ings.map(ing).filter(Boolean);
         if (!ings.length) return null;
-        recipe = { type: "minecraft:crafting_shapeless", ingredients: ings, result: res };
+        return { type: "minecraft:crafting_shapeless", ingredients: ings, result: res };
       }
       
-      else if (S.type === "smelting" || S.type === "blasting" || S.type === "smoking" || S.type === "campfire_cooking") {
-        var i2 = ing(S.inpItem); if (!i2) return null;
-        var time = { smelting: 200, blasting: 100, smoking: 100, campfire_cooking: 600 }[S.type];
-        recipe = { type: "minecraft:" + S.type, ingredient: i2, result: res, experience: S.cookExp, cookingtime: time };
+      if (S.type === "stonecutting") {
+        var i = ing(S.cookInp); if (!i) return null;
+        return { type: "minecraft:stonecutting", ingredient: i, result: res };
       }
       
-      else if (S.type === "stonecutting") {
-        var i = ing(S.inpItem); if (!i) return null;
-        recipe = { type: "minecraft:stonecutting", ingredient: i, result: res };
-      }
-      
-      else if (S.type === "smithing_transform") {
-        var t = ing(S.inpItem); var a = ing(S.inpExtra); var b = stack(S.res, S.resCount);
-        if (!t || !a || !b) return null;
-        recipe = { type: "minecraft:smithing_transform", template: t, addition: a, result: b };
-      }
-      
-      else if (S.type === "smithing_trim") {
-        var b2 = ing(S.inpItem); var a2 = ing(S.inpExtra);
-        if (!b2 || !a2) return null;
-        recipe = { type: "minecraft:smithing_trim", template: b2, addition: a2 };
-      }
-
-      // 解锁条件
-      if (S.unlockType === "player_in_water") {
-        recipe.unlock = [{ criteria: "player_in_water" }];
-      } else if (S.unlockType === "inventory_changed") {
-        recipe.unlock = [{ criteria: "inventory_changed" }];
-      }
-      
-      return recipe;
+      var i2 = ing(S.cookInp); if (!i2) return null;
+      var time = { smelting: 200, blasting: 100, smoking: 100, campfire_cooking: 600 }[S.type];
+      return { type: "minecraft:" + S.type, ingredient: i2, result: res, experience: S.cookExp, cookingtime: time };
     }
 
     function update() {
@@ -311,7 +226,7 @@
       if (res.ok) { alert("已保存到 " + res.path); document.getElementById("fileName").value = ""; update(); }
       else alert(res.msg);
     };
-    
+
     update();
   };
 </script>
