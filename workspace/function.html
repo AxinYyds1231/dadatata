@@ -5,17 +5,19 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/style.css">
 <style>
-  .code-area {
-    width: 100%; height: 300px; padding: 16px;
-    font-family: 'JetBrains Mono', monospace; font-size: 13.5px; line-height: 1.6;
-    background: #1e1e1e; color: #d4d4d4; border: 1px solid #333;
-    resize: vertical; outline: none; white-space: pre; overflow-wrap: normal; overflow-x: auto;
-  }
-  .code-area::placeholder { color: #666; }
-  .event-toggle {
-    display: flex; gap: 16px; margin-top: 12px; background: #fafafa; padding: 12px; border: 1px solid var(--panel-border);
-  }
-  .event-toggle label { font-weight: 500; font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer; margin:0; }
+  .editor-container { display: flex; background: #1e1e1e; border: 1px solid #333; height: 350px; position: relative; }
+  .line-numbers { padding: 12px 8px; color: #6a9955; font-family: 'JetBrains Mono', monospace; font-size: 13.5px; line-height: 1.5; text-align: right; user-select: none; background: #1e1e1e; border-right: 1px solid #333; }
+  .code-area { flex: 1; padding: 12px; background: transparent; color: #d4d4d4; font-family: 'JetBrains Mono', monospace; font-size: 13.5px; line-height: 1.5; border: none; resize: none; outline: none; white-space: pre; overflow: auto; tab-size: 4; }
+  .code-area::placeholder { color: #6b7280; }
+  
+  .cmd-panel { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .cmd-btn { background: #fff; border: 1px solid var(--panel-border); padding: 8px; font-size: 12px; text-align: left; border-radius: 0; cursor: pointer; transition: all 0.15s; }
+  .cmd-btn:hover { border-color: var(--accent); color: var(--accent); background: #fff8f5; }
+  
+  .event-toggle { display: flex; gap: 16px; margin-top: 12px; background: #fafafa; padding: 12px; border: 1px solid var(--panel-border); border-radius: 0; }
+  .event-toggle label { font-weight: 500; font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; }
+  
+  .macro-warning { color: #eab308; font-size: 12px; margin-top: 4px; display: none; }
 </style>
 </head>
 <body>
@@ -55,16 +57,29 @@
   <main class="glass panel">
     <h2>命令函数 (Function)</h2>
     <p style="font-size:12.5px; color:var(--text-2); margin-bottom:16px;">
-      在此输入 Minecraft 指令，每行一条。<br>
-      例如：<code>give @a diamond 1</code>、<code>say Hello World</code>、<code>summon lightning_bolt</code>
+      支持 <b>多行命令</b>、<b># 注释</b>、<b>$ 宏变量</b>。每行一条指令，无需输入斜杠 <code>/</code>。
     </p>
     
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+    <label style="font-size:13px; font-weight:600;">快捷命令面板</label>
+    <div class="cmd-panel" id="cmdPanel">
+      <button class="cmd-btn" onclick="insertCmd('say 你好世界')">say 广播</button>
+      <button class="cmd-btn" onclick="insertCmd('give @a diamond 64')">give 给予物品</button>
+      <button class="cmd-btn" onclick="insertCmd('summon lightning_bolt')">summon 召唤</button>
+      <button class="cmd-btn" onclick="insertCmd('execute as @a at @s run tp @s ~ ~1.5 ~')">execute 组合</button>
+      <button class="cmd-btn" onclick="insertCmd('scoreboard objectives add kills dummy')">scoreboard 计分板</button>
+      <button class="cmd-btn" onclick="insertCmd('title @a title {\"text\":\"Hello\"}')">title 标题</button>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; margin-top:24px;">
       <label style="font-size:13px; font-weight:600; margin:0;">代码编辑器</label>
       <span style="font-size:12px; color:var(--text-3);" id="lineCount">0 行</span>
     </div>
     
-    <textarea id="codeInput" class="code-area" placeholder="say 数据包加载成功！&#10;give @a diamond 64" spellcheck="false"></textarea>
+    <div class="editor-container">
+      <div class="line-numbers" id="lineNumbers">1</div>
+      <textarea id="codeInput" class="code-area" placeholder="say 数据包加载成功！&#10;give @a diamond 64&#10;# 这是一行注释&#10;$say 你好, $(name)" spellcheck="false"></textarea>
+    </div>
+    <div class="macro-warning" id="macroWarning">⚠️ 检测到宏定义（$），在游戏中调用此函数时需要提供参数。</div>
 
     <div class="event-toggle">
       <span style="font-size:13px; font-weight:600; color:var(--text-2); margin-right:8px;">自动执行绑定：</span>
@@ -72,11 +87,11 @@
       <label><input type="checkbox" id="bindTick" style="width:auto;"> 每游戏刻 (tick)</label>
     </div>
     <p style="font-size:11.5px; color:var(--text-3); margin-top:8px;">
-      * 勾选后，将自动生成对应的 <code>minecraft:tags/function</code> 文件。
+      * 勾选后，将自动生成对应的 <code>minecraft:tags/function</code> 文件，并在里面注册此函数。
     </p>
 
     <div style="margin-top: 24px; border-top: 1px solid var(--panel-border); padding-top: 20px; display: flex; gap: 12px;">
-      <input id="fileName" type="text" placeholder="文件名 (英文，留空自动生成)" style="flex:1; min-width:0;">
+      <input id="fileName" type="text" placeholder="函数名 (如: my_script 或 子目录/script)" style="flex:1; min-width:0;">
       <button class="btn-primary" id="addBtn">保存到包</button>
     </div>
   </main>
@@ -85,7 +100,7 @@
     <label style="font-size:13px; font-weight:600;">数据包结构预览</label>
     <div class="tree-view" id="tree-preview" style="margin-top:12px;">—</div>
     <label style="font-size:13px; font-weight:600; margin-top:24px; display:block;">代码预览</label>
-    <pre id="preview" style="margin-top:12px; background:#1e1e1e; color:#d4d4d4; border:none;">// 等待输入...</pre>
+    <pre id="preview" style="margin-top:12px; background:#1e1e1e; color:#d4d4d4; border:none; max-height:250px;">// 等待输入...</pre>
   </aside>
 </div>
 
@@ -98,12 +113,43 @@
     var pack = DD.getActivePack();
     
     var codeInput = document.getElementById("codeInput");
+    var lineNumbers = document.getElementById("lineNumbers");
     var lineCount = document.getElementById("lineCount");
+    var macroWarning = document.getElementById("macroWarning");
 
-    codeInput.oninput = function() {
-      var lines = this.value.split('\n').length;
-      lineCount.textContent = lines + " 行";
-      document.getElementById("preview").textContent = this.value || "// 等待输入...";
+    // 更新行号和预览
+    function updateEditor() {
+      var lines = codeInput.value.split('\n');
+      lineCount.textContent = lines.length + " 行";
+      
+      var numHtml = "";
+      for (var i = 1; i <= lines.length; i++) numHtml += i + "<br>";
+      lineNumbers.innerHTML = numHtml;
+      
+      document.getElementById("preview").textContent = codeInput.value || "// 等待输入...";
+      
+      // 检测宏
+      if (codeInput.value.indexOf('$') > -1) {
+        macroWarning.style.display = "block";
+      } else {
+        macroWarning.style.display = "none";
+      }
+    }
+
+    codeInput.oninput = updateEditor;
+    codeInput.onscroll = function() {
+      lineNumbers.scrollTop = codeInput.scrollTop;
+    };
+    
+    // 快捷插入命令
+    window.insertCmd = function(text) {
+      var start = codeInput.selectionStart;
+      var end = codeInput.selectionEnd;
+      var val = codeInput.value;
+      codeInput.value = val.substring(0, start) + text + val.substring(end);
+      codeInput.focus();
+      codeInput.selectionStart = codeInput.selectionEnd = start + text.length;
+      updateEditor();
     };
 
     document.getElementById("addBtn").onclick = function() {
@@ -114,7 +160,7 @@
       var isLoad = document.getElementById("bindLoad").checked;
       var isTick = document.getElementById("bindTick").checked;
 
-      // 如果勾选了 load/tick，强行把文件名改成对应的
+      // 如果勾选了 load/tick，强制把文件名改成对应的
       if (isLoad) fName = "load";
       if (isTick) fName = "tick";
 
@@ -122,22 +168,36 @@
         fName = "script_" + (pack.files.filter(function(f){return f.kind==="function"}).length + 1);
       }
 
+      // 验证文件名是否合法
+      if (!/^[a-z0-9_\-/]+$/i.test(fName)) {
+        return alert("文件名不合法：请使用英文、数字、下划线或斜杠（子目录）");
+      }
+
+      // 简单校验：如果是普通函数，命令行不应以 / 开头（原版规范）
+      if (code.startsWith('/')) {
+        if (!confirm("检测到代码以 / 开头。Minecraft 的函数文件规范中命令不需要前导斜杠，是否继续保存？")) {
+          return;
+        }
+      }
+
       var res = DD.saveFile("function", fName, code);
       if (res.ok) {
         alert("已保存到 " + res.path + (isLoad || isTick ? "，并自动生成了 Tag 标签。" : ""));
+        
+        // 重置界面
         codeInput.value = "";
-        lineCount.textContent = "0 行";
+        updateEditor();
         document.getElementById("fileName").value = "";
         document.getElementById("bindLoad").checked = false;
         document.getElementById("bindTick").checked = false;
-        document.getElementById("preview").textContent = "// 等待输入...";
         DD.renderTree();
       } else {
         alert(res.msg);
       }
     };
 
-    // 初始化目录树
+    // 初始化
+    updateEditor();
     DD.renderTree();
   };
 </script>

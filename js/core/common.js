@@ -1,7 +1,9 @@
 (function() {
   window.DD = window.DD || {};
 
-  // ========== 1. 用户系统 ==========
+  // ==========================================
+  // 1. 用户系统
+  // ==========================================
   DD.getCurrentUser = function() {
     try { return JSON.parse(localStorage.getItem("dadatata_current_user") || "null"); } 
     catch(e) { return null; }
@@ -17,7 +19,9 @@
     window.location.href = "login.html";
   };
 
-  // ========== 2. 数据包云端同步 ==========
+  // ==========================================
+  // 2. 数据包云端同步 (Cloudflare KV)
+  // ==========================================
   var syncTimer = null;
   
   DD.getPacks = function() { 
@@ -104,7 +108,9 @@
     return window.DD_VERSIONS[idx] || window.DD_VERSIONS[window.DD_DEFAULT_VERSION];
   };
 
-  // ========== 3. 通用工具 ==========
+  // ==========================================
+  // 3. 通用工具
+  // ==========================================
   DD.esc = function(s) { 
     return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); 
   };
@@ -119,7 +125,9 @@
     });
   };
 
-  // ========== 4. 工作区 UI 初始化 ==========
+  // ==========================================
+  // 4. 工作区 UI 初始化
+  // ==========================================
   DD.initWorkspace = function(currentTab) {
     var pack = DD.getActivePack();
     if (!pack) { 
@@ -159,7 +167,9 @@
     return true;
   };
 
-  // ========== 5. 保存文件 ==========
+  // ==========================================
+  // 5. 保存文件 (支持 mcfunction 及自动生成 Tag)
+  // ==========================================
   DD.saveFile = function(kind, fileName, dataObj, isRawText) {
     var packs = DD.getPacks(); 
     var id = DD.getActiveId(); 
@@ -173,7 +183,9 @@
     var path = "", content = "";
 
     if (kind === "function") {
-      path = "data/" + pack.namespace + "/function/" + fileName + ".mcfunction";
+      // 去除多余的 .mcfunction 后缀
+      var cleanName = fileName.replace(/\.mcfunction$/i, '');
+      path = "data/" + pack.namespace + "/function/" + cleanName + ".mcfunction";
       content = dataObj;
     } else {
       var dir = "";
@@ -185,12 +197,19 @@
       content = JSON.stringify(dataObj, null, 2);
     }
 
+    // 查重并覆盖
+    var existingIdx = -1;
     for (var j=0; j<pack.files.length; j++) {
-      if (pack.files[j].path === path) return { ok: false, msg: "已存在同名文件：" + path };
+      if (pack.files[j].path === path) { existingIdx = j; break; }
     }
     
-    pack.files.push({ path: path, kind: kind, content: content });
+    if (existingIdx >= 0) {
+      pack.files[existingIdx].content = content;
+    } else {
+      pack.files.push({ path: path, kind: kind, content: content });
+    }
 
+    // 自动生成 load / tick 标签
     if (kind === "function" && (fileName === "load" || fileName === "tick")) {
       var tagPath = "data/minecraft/tags/function/" + fileName + ".json";
       var tagContent = JSON.stringify({ values: [pack.namespace + ":" + fileName] }, null, 2);
@@ -215,7 +234,9 @@
     return { ok: true, path: path };
   };
 
-  // ========== 6. 物品下拉框 ==========
+  // ==========================================
+  // 6. 物品下拉框
+  // ==========================================
   DD.initItemInput = function(input, drop, onSelect) {
     if (!input || !drop) return;
     input.onfocus = input.oninput = function() {
@@ -237,7 +258,9 @@
     input.onblur = function() { setTimeout(function(){ drop.classList.remove("open"); }, 150); };
   };
 
-  // ========== 7. 树状目录 ==========
+  // ==========================================
+  // 7. 树状目录渲染
+  // ==========================================
   DD.renderTree = function() {
     var pack = DD.getActivePack(); var el = document.getElementById("tree-preview");
     if (!el || !pack) return;
@@ -271,7 +294,9 @@
     el.innerHTML = html + '</ul></li></ul>';
   };
 
-  // ========== 8. 弹窗与 ZIP 下载 ==========
+  // ==========================================
+  // 8. 数据包信息弹窗
+  // ==========================================
   function openPackModal(pack) {
     var modal = document.getElementById("pack-modal");
     if (!modal) return;
@@ -319,6 +344,9 @@
     if (!e.target.closest(".item-wrap")) document.querySelectorAll(".dropdown").forEach(function(d) { d.classList.remove("open"); });
   });
 
+  // ==========================================
+  // 9. 打包 ZIP 下载 (含二进制图片处理)
+  // ==========================================
   DD.downloadZip = function() {
     var pack = DD.getActivePack(); if (!pack) return;
     var v = DD.getVersion(pack.versionIndex);
