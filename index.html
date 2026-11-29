@@ -6,7 +6,6 @@
 <link rel="stylesheet" href="css/style.css">
 <style>
   .pack-card { position: relative; border-radius: 0 !important; }
-  .create-btn { text-decoration: none; padding: 10px 20px; border-radius: 0 !important; display: inline-block; font-weight: 600; }
   .pack-card .del-btn {
     position: absolute; top: 12px; right: 12px; background: transparent; border: none;
     color: var(--text-3); font-size: 18px; font-weight: bold; padding: 4px 8px;
@@ -21,6 +20,9 @@
   .user-menu.open { display: block; }
   .user-menu a { display: block; padding: 10px 16px; font-size: 13px; color: var(--text-2); text-decoration: none; cursor: pointer; }
   .user-menu a:hover { background: #f4f4f5; color: var(--text); }
+
+  .tool-btn { background: #fff; border: 1px solid var(--panel-border); padding: 8px 16px; font-size: 13px; cursor: pointer; font-weight: 600; color: var(--text-2); transition: all .15s; text-decoration: none; display: inline-block; }
+  .tool-btn:hover { background: #f4f4f5; border-color: #a1a1aa; color: var(--text); }
 </style>
 </head>
 <body>
@@ -34,8 +36,11 @@
     </div>
     
     <div style="display: flex; align-items: center; gap: 20px;">
-      <!-- 右上角：同步状态提示 -->
+      <!-- 同步状态提示 -->
       <span id="sync-status" style="font-size: 13px; color: var(--text-2); background: #fff; padding: 6px 12px; border: 1px solid var(--panel-border);">☁️ 准备中</span>
+      
+      <!-- 社区入口 -->
+      <a href="community.html" class="tool-btn">💬 开发者社区</a>
       
       <!-- 用户菜单 -->
       <div class="user-nav" onclick="document.getElementById('uMenu').classList.toggle('open')">
@@ -50,19 +55,23 @@
     </div>
   </div>
 
-  <!-- 数据包列表区域 -->
+  <!-- 操作区 -->
   <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--panel-border); padding-bottom: 12px;">
     <h2 style="font-size: 18px; margin: 0;">我的数据包</h2>
-    <a href="create.html" class="btn-primary create-btn">＋ 创建数据包</a>
+    <div style="display: flex; gap: 8px;">
+      <button class="tool-btn" onclick="exportPacks()">导出备份</button>
+      <button class="tool-btn" onclick="importPacks()">导入包</button>
+      <a href="create.html" class="btn-primary" style="text-decoration: none; padding: 10px 20px; display: inline-block;">＋ 创建数据包</a>
+    </div>
   </div>
 
+  <!-- 列表展示 -->
   <div class="pack-grid" id="list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 24px;"></div>
 </div>
 
 <script src="js/data/versions.js"></script>
 <script src="js/core/common.js"></script>
 <script>
-  // 1. 登录拦截与初始化
   var currentUser = DD.getCurrentUser();
   if (!currentUser) {
     window.location.href = "login.html";
@@ -70,23 +79,21 @@
     document.getElementById("uAvatar").textContent = currentUser.avatar || "👤";
     document.getElementById("uName").textContent = currentUser.nick;
     
-    // 先渲染本地数据，防止网络延迟导致白屏
+    // 先渲染本地缓存，防止白屏
     renderList();
     
-    // 异步从云端拉取最新数据（实现跨设备同步）
+    // 后台从云端拉取最新数据并刷新
     DD.syncFromCloud().then(function() {
-      renderList(); // 拉取成功后重新渲染列表
+      renderList();
     });
   }
 
-  // 点击空白处关闭用户菜单
   document.addEventListener("click", function(e) {
     if (!e.target.closest('.user-nav')) {
       document.getElementById('uMenu').classList.remove('open');
     }
   });
 
-  // 2. 更换头像
   window.changeAvatar = async function(e) {
     e.stopPropagation();
     var newAvatar = prompt("请输入新的头像字符（可以是emoji，例如：🐼）：", currentUser.avatar || "👤");
@@ -98,6 +105,7 @@
           body: JSON.stringify({ eyg: currentUser.eyg, avatar: newAvatar.trim() })
         }).then(r => r.json());
         if (res.error) return alert(res.error);
+        
         currentUser.avatar = newAvatar.trim();
         DD.setCurrentUser(currentUser);
         document.getElementById("uAvatar").textContent = newAvatar.trim();
@@ -105,7 +113,6 @@
     }
   };
 
-  // 3. 注销账号（验证 EYG）
   window.deleteAccount = async function(e) {
     e.stopPropagation();
     var confirmEyg = prompt("⚠️ 警告：此操作将永久删除你的账号及所有数据，且不可恢复！\n\n请输入你的 EYG 号以确认注销：");
@@ -120,17 +127,60 @@
       }).then(r => r.json());
       if (res.error) return alert(res.error);
 
-      // 清理本地缓存
       localStorage.removeItem("dadatata_current_user");
       localStorage.removeItem("dadatata_packs_" + currentUser.eyg);
       localStorage.removeItem("dadatata_active");
-      
       alert("账号已彻底删除。");
       window.location.href = "login.html";
     } catch(err) { alert("网络错误，注销失败。"); }
   };
 
-  // 4. 渲染数据包列表
+  // 导入导出功能
+  window.exportPacks = function() {
+    var packs = DD.getPacks();
+    if (packs.length === 0) return alert("你还没有数据包可以导出。");
+    var dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(packs, null, 2));
+    var a = document.createElement('a');
+    a.href = dataStr;
+    a.download = "dadatata_backup.json";
+    a.click();
+  };
+
+  window.importPacks = function() {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = function(e) {
+      var file = e.target.files[0];
+      var reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          var imported = JSON.parse(evt.target.result);
+          if (Array.isArray(imported)) {
+            var localPacks = DD.getPacks();
+            var count = 0;
+            imported.forEach(function(p) {
+              if (!localPacks.find(function(lp) { return lp.id === p.id; })) {
+                p.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); 
+                localPacks.push(p);
+                count++;
+              }
+            });
+            if (count > 0) {
+              DD.savePacks(localPacks);
+              alert("成功导入 " + count + " 个数据包！");
+              renderList();
+            } else {
+              alert("没有新的数据包可以导入（可能已存在）。");
+            }
+          } else { alert("文件格式不正确"); }
+        } catch(err) { alert("读取失败：" + err.message); }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  };
+
   function renderList() {
     var packs = DD.getPacks();
     var html = "";
@@ -150,18 +200,16 @@
     document.getElementById("list").innerHTML = html;
   }
 
-  // 5. 进入工作区
   window.enterPack = function(id) {
     DD.setActiveId(id);
     window.location.href = "workspace/recipe.html";
   };
 
-  // 6. 删除数据包（同步云端）
   window.deletePack = function(e, id) {
     e.preventDefault(); e.stopPropagation();
     if (!confirm("确定要彻底删除这个数据包吗？")) return;
     var packs = DD.getPacks().filter(function(p) { return p.id !== id; });
-    DD.savePacks(packs); // 触发云端同步
+    DD.savePacks(packs);
     if (DD.getActiveId() === id) localStorage.removeItem("dadatata_active");
     renderList();
   };

@@ -1,4 +1,3 @@
-// functions/api/[[path]].js
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -17,7 +16,7 @@ export async function onRequest(context) {
     let body = {};
     if (request.method === "POST") body = await request.json();
 
-    // ======== 账号系统 ========
+    // ======== 1. 账号系统 ========
     if (path === "/api/register") {
       const { eyg, nick, email, pass } = body;
       if (!eyg || !nick || !pass) return new Response(JSON.stringify({ error: "参数不全" }), { status: 400, headers });
@@ -69,7 +68,7 @@ export async function onRequest(context) {
       return new Response(JSON.stringify({ msg: "账号已彻底删除" }), { status: 200, headers });
     }
 
-    // ======== 数据包云同步 ========
+    // ======== 2. 数据包云同步 ========
     if (path === "/api/get_packs") {
       const { eyg } = body;
       const packsStr = await env.USER_DB.get("packs_" + eyg);
@@ -80,6 +79,67 @@ export async function onRequest(context) {
       const { eyg, packs } = body;
       await env.USER_DB.put("packs_" + eyg, JSON.stringify(packs));
       return new Response(JSON.stringify({ msg: "同步成功" }), { status: 200, headers });
+    }
+
+    // ======== 3. 社区系统 ========
+    if (path === "/api/community/list") {
+      const { type } = body;
+      let postsStr = await env.USER_DB.get("community_posts");
+      let posts = postsStr ? JSON.parse(postsStr) : [];
+      
+      if (type && type !== 'all') {
+        posts = posts.filter(p => p.type === type);
+      }
+      return new Response(JSON.stringify({ posts }), { status: 200, headers });
+    }
+
+    if (path === "/api/community/post") {
+      const { type, title, content, author, avatar } = body;
+      if (!title || !content) return new Response(JSON.stringify({ error: "标题和内容不能为空" }), { status: 400, headers });
+
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const newPost = { id, type, title, author, avatar, time: Date.now(), likes: 0, replyCount: 0 };
+
+      await env.USER_DB.put("post_" + id, JSON.stringify({ content, replies: [] }));
+
+      let postsStr = await env.USER_DB.get("community_posts");
+      let posts = postsStr ? JSON.parse(postsStr) : [];
+      posts.unshift(newPost);
+      if (posts.length > 500) posts = posts.slice(0, 500); // 防止KV溢出
+      
+      await env.USER_DB.put("community_posts", JSON.stringify(posts));
+      return new Response(JSON.stringify({ msg: "发布成功", post: newPost }), { status: 200, headers });
+    }
+
+    if (path === "/api/community/detail") {
+      const { id } = body;
+      const postStr = await env.USER_DB.get("post_" + id);
+      if (!postStr) return new Response(JSON.stringify({ error: "帖子不存在" }), { status: 404, headers });
+      return new Response(JSON.stringify({ detail: JSON.parse(postStr) }), { status: 200, headers });
+    }
+
+    if (path === "/api/community/reply") {
+      const { id, content, author, avatar } = body;
+      if (!content) return new Response(JSON.stringify({ error: "回复内容不能为空" }), { status: 400, headers });
+
+      const postStr = await env.USER_DB.get("post_" + id);
+      if (!postStr) return new Response(JSON.stringify({ error: "帖子不存在" }), { status: 404, headers });
+      
+      let detail = JSON.parse(postStr);
+      detail.replies.push({ author, avatar, content, time: Date.now() });
+      await env.USER_DB.put("post_" + id, JSON.stringify(detail));
+
+      let postsStr = await env.USER_DB.get("community_posts");
+      let posts = postsStr ? JSON.parse(postsStr) : [];
+      for (let i = 0; i < posts.length; i++) {
+        if (posts[i].id === id) {
+          posts[i].replyCount = detail.replies.length;
+          break;
+        }
+      }
+      await env.USER_DB.put("community_posts", JSON.stringify(posts));
+      
+      return new Response(JSON.stringify({ msg: "回复成功" }), { status: 200, headers });
     }
 
     return new Response(JSON.stringify({ error: "接口不存在" }), { status: 404, headers });
