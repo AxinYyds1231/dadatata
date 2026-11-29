@@ -7,7 +7,7 @@
 </head>
 <body>
 <div style="max-width: 560px; margin: 60px auto; padding: 20px;">
-  <a href="index.html" style="text-decoration: none; color: var(--text-2); font-size: 13px;">← 返回主页</a>
+  <a href="dashboard.html" style="text-decoration: none; color: var(--text-2); font-size: 13px;">← 返回工作台</a>
   
   <div class="glass panel" style="margin-top: 16px;">
     <h2>创建数据包</h2>
@@ -33,7 +33,6 @@
   window.onload = function() {
     var sel = document.getElementById("pack-ver");
     
-    // 从 versions.js 中动态读取全量版本
     if (window.DD_VERSIONS) {
       window.DD_VERSIONS.forEach(function(v, i) {
         var opt = document.createElement("option");
@@ -41,15 +40,9 @@
         opt.textContent = v.label;
         sel.appendChild(opt);
       });
-      // 设置默认选中项
       sel.value = window.DD_DEFAULT_VERSION || 0;
-    } else {
-      // 如果 versions.js 真的丢了，才用兜底
-      sel.innerHTML = '<option value="8">1.20 - 1.20.1</option><option value="12">1.21 - 1.21.1</option>';
-      alert("版本数据加载失败，请检查 js/data/versions.js 是否存在。");
     }
 
-    // 绑定创建按钮
     document.getElementById("btn-create").onclick = function() {
       var name = document.getElementById("pack-name").value.trim() || "未命名数据包";
       var ns = document.getElementById("pack-ns").value.trim() || "mydatapack";

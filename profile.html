@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>个人主页 - Dadatata</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .profile-card { text-align: center; padding: 40px 20px; }
+  .profile-avatar { width: 100px; height: 100px; background: #fff; border: 1px solid var(--panel-border); display: inline-flex; align-items: center; justify-content: center; font-size: 56px; margin-bottom: 16px; }
+  .profile-name { font-size: 24px; font-weight: 700; margin: 0 0 4px; }
+  .profile-eyg { font-size: 14px; color: var(--text-2); font-family: var(--font-mono); background: #f4f4f5; display: inline-block; padding: 4px 12px; margin-bottom: 24px; }
+  .info-row { display: flex; border-bottom: 1px solid var(--panel-border); padding: 12px 0; font-size: 14px; text-align: left; }
+  .info-label { width: 80px; color: var(--text-3); }
+  .info-value { flex: 1; font-weight: 500; }
+</style>
+</head>
+<body>
+<div style="max-width: 600px; margin: 60px auto; padding: 20px;">
+  
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
+    <a href="index.html" style="text-decoration: none; color: var(--text-2); font-size: 13px;">← 返回社区</a>
+    <a href="dashboard.html" style="text-decoration: none; color: var(--accent); font-size: 13px; font-weight:600;">进入工作台 →</a>
+  </div>
+
+  <div class="glass panel profile-card">
+    <div class="profile-avatar" id="avatarDisplay">👤</div>
+    <h2 class="profile-name" id="nickDisplay">加载中...</h2>
+    <div class="profile-eyg" id="eygDisplay">EYG: ---</div>
+
+    <div style="margin-bottom: 24px;">
+      <button class="btn-ghost btn-sm" onclick="changeAvatar()">更换头像</button>
+    </div>
+
+    <div style="border-top: 1px solid var(--panel-border); padding-top: 16px;">
+      <div class="info-row">
+        <div class="info-label">邮箱</div>
+        <div class="info-value" id="emailDisplay">未设置</div>
+      </div>
+      <div class="info-row">
+        <div class="info-label">账号状态</div>
+        <div class="info-value" style="color:var(--green);">正常 (云端已同步)</div>
+      </div>
+    </div>
+
+    <div style="margin-top: 30px;">
+      <button class="btn-ghost" style="width:100%; color:#ef4444; border-color:#fca5a5;" onclick="DD.logout()">退出登录</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/core/common.js"></script>
+<script>
+  var currentUser = DD.getCurrentUser();
+  if (!currentUser) {
+    window.location.href = "login.html";
+  } else {
+    document.getElementById("avatarDisplay").textContent = currentUser.avatar || "👤";
+    document.getElementById("nickDisplay").textContent = currentUser.nick;
+    document.getElementById("eygDisplay").textContent = "EYG: " + currentUser.eyg;
+    document.getElementById("emailDisplay").textContent = currentUser.email || "未填写邮箱";
+  }
+
+  window.changeAvatar = async function() {
+    var newAvatar = prompt("请输入新的头像字符（可以是emoji）：", currentUser.avatar || "👤");
+    if (newAvatar && newAvatar.trim() !== "") {
+      try {
+        var res = await fetch('/api/avatar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eyg: currentUser.eyg, avatar: newAvatar.trim() })
+        }).then(r => r.json());
+        
+        if (res.error) return alert(res.error);
+        
+        currentUser.avatar = newAvatar.trim();
+        DD.setCurrentUser(currentUser);
+        document.getElementById("avatarDisplay").textContent = newAvatar.trim();
+      } catch(err) { alert("网络错误，更新失败。"); }
+    }
+  };
+</script>
+</body>
+</html>

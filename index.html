@@ -1,72 +1,119 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8"><title>Dadatata - 主页</title>
+<meta charset="UTF-8"><title>Dadatata 开发者社区</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <style>
-  .pack-card { position: relative; border-radius: 0 !important; }
-  .pack-card .del-btn {
-    position: absolute; top: 12px; right: 12px; background: transparent; border: none;
-    color: var(--text-3); font-size: 18px; font-weight: bold; padding: 4px 8px;
-    cursor: pointer; transition: all 0.15s; z-index: 10; border-radius: 0 !important;
-  }
-  .pack-card .del-btn:hover { background: #fee2e2; color: #ef4444; }
+  /* 全局强制直角 */
+  * { border-radius: 0 !important; }
 
+  .nav-tabs { display: flex; border-bottom: 2px solid var(--panel-border); margin-bottom: 24px; }
+  .nav-tabs button { flex: 1; max-width: 150px; padding: 12px; background: transparent; border: none; border-bottom: 2px solid transparent; font-size: 16px; font-weight: 600; cursor: pointer; color: var(--text-2); margin-bottom: -2px; }
+  .nav-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  
+  .post-card { padding: 20px; margin-bottom: 16px; cursor: pointer; transition: all .15s; display: flex; gap: 16px; align-items: flex-start; background: #fff; border: 1px solid var(--panel-border); }
+  .post-card:hover { border-color: var(--accent); box-shadow: 0 4px 12px var(--accent-soft); transform: translateY(-1px); }
+  .post-avatar { width: 48px; height: 48px; background: #f4f4f5; border: 1px solid var(--panel-border); display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; }
+  .post-content { flex: 1; min-width: 0; }
+  .post-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .post-meta { font-size: 12px; color: var(--text-3); display: flex; gap: 12px; }
+  
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 1000; }
+  .modal-overlay.open { display: flex; }
+  .modal-box { background: #fff; width: 90%; max-width: 600px; padding: 24px; border: 1px solid var(--panel-border); box-shadow: 0 10px 30px rgba(0,0,0,0.1); max-height: 80vh; overflow-y: auto; }
+  .modal-box h2 { margin-top: 0; font-size: 20px; }
+  
+  .reply-item { padding: 12px 0; border-bottom: 1px dashed var(--panel-border); display: flex; gap: 12px; }
+  .reply-item:last-child { border-bottom: none; }
+  .reply-avatar { width: 32px; height: 32px; background: #f4f4f5; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .reply-content { flex: 1; font-size: 14px; }
+  .reply-meta { font-size: 12px; color: var(--text-3); margin-top: 4px; }
+  
   .user-nav { display: flex; align-items: center; gap: 12px; cursor: pointer; position: relative; user-select: none; }
   .user-avatar { width: 40px; height: 40px; background: #fff; border: 1px solid var(--panel-border); display: flex; align-items: center; justify-content: center; font-size: 24px; }
   .user-name { font-weight: 600; font-size: 14px; }
   .user-menu { position: absolute; top: 50px; right: 0; background: #fff; border: 1px solid var(--panel-border); box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 130px; display: none; z-index: 100; }
   .user-menu.open { display: block; }
-  .user-menu a { display: block; padding: 10px 16px; font-size: 13px; color: var(--text-2); text-decoration: none; cursor: pointer; }
+  .user-menu a { display: block; padding: 10px 16px; font-size: 13px; color: var(--text-2); text-decoration: none; cursor: pointer; border-bottom: 1px solid var(--bg); }
   .user-menu a:hover { background: #f4f4f5; color: var(--text); }
-
-  .tool-btn { background: #fff; border: 1px solid var(--panel-border); padding: 8px 16px; font-size: 13px; cursor: pointer; font-weight: 600; color: var(--text-2); transition: all .15s; text-decoration: none; display: inline-block; }
-  .tool-btn:hover { background: #f4f4f5; border-color: #a1a1aa; color: var(--text); }
 </style>
 </head>
-<body>
-<div style="max-width: 1080px; margin: 40px auto; padding: 0 20px;">
+<body style="background: var(--bg);">
+<div style="max-width: 900px; margin: 40px auto; padding: 0 20px;">
   
-  <!-- 顶部栏 -->
+  <!-- 顶部导航 -->
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
     <div>
-      <h1 style="font-size: 32px; margin: 0; letter-spacing: 2px;"><span style="color:var(--accent)">D</span>adatata</h1>
-      <p style="color: var(--text-2); margin: 4px 0 0;">敲出你的 Minecraft 数据包</p>
+      <h1 style="font-size: 28px; margin: 0; letter-spacing: 2px;"><span style="color:var(--accent)">D</span>adatata</h1>
+      <p style="color: var(--text-2); margin: 4px 0 0;">开发者交流社区</p>
     </div>
     
-    <div style="display: flex; align-items: center; gap: 20px;">
-      <!-- 同步状态提示 -->
-      <span id="sync-status" style="font-size: 13px; color: var(--text-2); background: #fff; padding: 6px 12px; border: 1px solid var(--panel-border);">☁️ 准备中</span>
-      
-      <!-- 社区入口 -->
-      <a href="community.html" class="tool-btn">💬 开发者社区</a>
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <a href="dashboard.html" class="btn-primary" style="text-decoration: none; padding: 10px 20px; font-weight: 600;">进入工作台</a>
       
       <!-- 用户菜单 -->
       <div class="user-nav" onclick="document.getElementById('uMenu').classList.toggle('open')">
         <div class="user-avatar" id="uAvatar">👤</div>
         <div class="user-name" id="uName">加载中...</div>
         <div class="user-menu" id="uMenu">
-          <a onclick="changeAvatar(event)">更换头像</a>
-          <a onclick="deleteAccount(event)" style="color:#ef4444;">注销账号</a>
-          <a onclick="DD.logout()" style="color:#ef4444;">退出登录</a>
+          <a onclick="location.href='profile.html'">个人主页</a>
+          <a onclick="DD.logout()" style="color:#ef4444; border-bottom:none;">退出登录</a>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 操作区 -->
-  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--panel-border); padding-bottom: 12px;">
-    <h2 style="font-size: 18px; margin: 0;">我的数据包</h2>
-    <div style="display: flex; gap: 8px;">
-      <button class="tool-btn" onclick="exportPacks()">导出备份</button>
-      <button class="tool-btn" onclick="importPacks()">导入包</button>
-      <a href="create.html" class="btn-primary" style="text-decoration: none; padding: 10px 20px; display: inline-block;">＋ 创建数据包</a>
+  <!-- 板块切换与发帖按钮 -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+    <div class="nav-tabs" style="flex:1; margin-bottom:0; border-bottom:none;">
+      <button id="tab-question" class="active" onclick="switchTab('question')" style="text-align:left;">Question (提问)</button>
+      <button id="tab-share" onclick="switchTab('share')" style="text-align:left;">Share (分享)</button>
+    </div>
+    <button class="btn-primary" onclick="openPostModal()" style="margin-bottom:12px;">＋ 发布新帖</button>
+  </div>
+  <div style="border-bottom: 2px solid var(--panel-border); margin-bottom: 24px;"></div>
+
+  <!-- 帖子列表区 -->
+  <div id="postList"></div>
+</div>
+
+<!-- 发帖弹窗 -->
+<div class="modal-overlay" id="postModal">
+  <div class="modal-box">
+    <h2>发布新帖</h2>
+    <label class="f">板块</label>
+    <select id="postType" style="margin-bottom:12px;">
+      <option value="question">提问 (Question)</option>
+      <option value="share">分享 (Share)</option>
+    </select>
+    <label class="f">标题</label>
+    <input id="postTitle" type="text" placeholder="简明扼要地概括你的问题或分享" style="margin-bottom:12px;">
+    <label class="f">内容</label>
+    <textarea id="postContent" rows="5" placeholder="详细描述..." style="margin-bottom:20px; resize:vertical;"></textarea>
+    <div style="text-align:right;">
+      <button class="btn-ghost" onclick="document.getElementById('postModal').classList.remove('open')">取消</button>
+      <button class="btn-primary" onclick="submitPost()" style="margin-left:8px;">发布</button>
     </div>
   </div>
+</div>
 
-  <!-- 列表展示 -->
-  <div class="pack-grid" id="list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 24px;"></div>
+<!-- 详情弹窗 -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal-box">
+    <h2 id="detailTitle" style="margin-bottom:8px;">标题</h2>
+    <div id="detailMeta" style="font-size:12px; color:var(--text-3); margin-bottom:16px;"></div>
+    <div id="detailContent" style="font-size:14px; line-height:1.6; margin-bottom:24px; padding-bottom:16px; border-bottom:1px solid var(--panel-border); white-space: pre-wrap;"></div>
+    <h3 style="font-size:14px; margin-bottom:12px;">回复 (<span id="replyCount">0</span>)</h3>
+    <div id="replyList" style="margin-bottom:16px;"></div>
+    <div id="replyBox">
+      <textarea id="replyInput" rows="3" placeholder="写下你的回复..." style="margin-bottom:8px; resize:vertical;"></textarea>
+      <div style="text-align:right;"><button class="btn-primary" onclick="submitReply()">发送回复</button></div>
+    </div>
+    <div style="text-align:right; margin-top:12px;">
+      <button class="btn-ghost" onclick="document.getElementById('detailModal').classList.remove('open')">关闭</button>
+    </div>
+  </div>
 </div>
 
 <script src="js/data/versions.js"></script>
@@ -78,141 +125,179 @@
   } else {
     document.getElementById("uAvatar").textContent = currentUser.avatar || "👤";
     document.getElementById("uName").textContent = currentUser.nick;
-    
-    // 先渲染本地缓存，防止白屏
-    renderList();
-    
-    // 后台从云端拉取最新数据并刷新
-    DD.syncFromCloud().then(function() {
-      renderList();
-    });
   }
 
+  // 点击空白处关闭用户菜单
   document.addEventListener("click", function(e) {
-    if (!e.target.closest('.user-nav')) {
-      document.getElementById('uMenu').classList.remove('open');
-    }
+    if (!e.target.closest('.user-nav')) document.getElementById('uMenu').classList.remove('open');
   });
 
-  window.changeAvatar = async function(e) {
-    e.stopPropagation();
-    var newAvatar = prompt("请输入新的头像字符（可以是emoji，例如：🐼）：", currentUser.avatar || "👤");
-    if (newAvatar && newAvatar.trim() !== "") {
-      try {
-        var res = await fetch('/api/avatar', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ eyg: currentUser.eyg, avatar: newAvatar.trim() })
-        }).then(r => r.json());
-        if (res.error) return alert(res.error);
-        
-        currentUser.avatar = newAvatar.trim();
-        DD.setCurrentUser(currentUser);
-        document.getElementById("uAvatar").textContent = newAvatar.trim();
-      } catch(err) { alert("网络错误，更新失败。"); }
-    }
+  var currentTab = 'question', currentPostId = null;
+  
+  window.onload = function() { loadPosts(); };
+
+  window.switchTab = function(tab) {
+    currentTab = tab;
+    document.getElementById('tab-question').className = tab === 'question' ? 'active' : '';
+    document.getElementById('tab-share').className = tab === 'share' ? 'active' : '';
+    loadPosts();
   };
 
-  window.deleteAccount = async function(e) {
-    e.stopPropagation();
-    var confirmEyg = prompt("⚠️ 警告：此操作将永久删除你的账号及所有数据，且不可恢复！\n\n请输入你的 EYG 号以确认注销：");
-    if (!confirmEyg) return;
-    if (confirmEyg !== currentUser.eyg) return alert("输入的 EYG 号不匹配，注销已取消。");
-
+  async function loadPosts() {
+    var list = document.getElementById('postList');
+    list.innerHTML = '<p style="text-align:center; color:var(--text-3); padding:40px;">加载中...</p>';
     try {
-      var res = await fetch('/api/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eyg: currentUser.eyg })
+      var res = await fetch('/api/community/list', { 
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json' }, 
+        body: JSON.stringify({ type: currentTab }) 
       }).then(r => r.json());
-      if (res.error) return alert(res.error);
-
-      localStorage.removeItem("dadatata_current_user");
-      localStorage.removeItem("dadatata_packs_" + currentUser.eyg);
-      localStorage.removeItem("dadatata_active");
-      alert("账号已彻底删除。");
-      window.location.href = "login.html";
-    } catch(err) { alert("网络错误，注销失败。"); }
-  };
-
-  // 导入导出功能
-  window.exportPacks = function() {
-    var packs = DD.getPacks();
-    if (packs.length === 0) return alert("你还没有数据包可以导出。");
-    var dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(packs, null, 2));
-    var a = document.createElement('a');
-    a.href = dataStr;
-    a.download = "dadatata_backup.json";
-    a.click();
-  };
-
-  window.importPacks = function() {
-    var input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json';
-    input.onchange = function(e) {
-      var file = e.target.files[0];
-      var reader = new FileReader();
-      reader.onload = function(evt) {
-        try {
-          var imported = JSON.parse(evt.target.result);
-          if (Array.isArray(imported)) {
-            var localPacks = DD.getPacks();
-            var count = 0;
-            imported.forEach(function(p) {
-              if (!localPacks.find(function(lp) { return lp.id === p.id; })) {
-                p.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); 
-                localPacks.push(p);
-                count++;
-              }
-            });
-            if (count > 0) {
-              DD.savePacks(localPacks);
-              alert("成功导入 " + count + " 个数据包！");
-              renderList();
-            } else {
-              alert("没有新的数据包可以导入（可能已存在）。");
-            }
-          } else { alert("文件格式不正确"); }
-        } catch(err) { alert("读取失败：" + err.message); }
-      };
-      reader.readAsText(file);
-    };
-    input.click();
-  };
-
-  function renderList() {
-    var packs = DD.getPacks();
-    var html = "";
-    if (packs.length === 0) {
-      html = '<p style="color:var(--text-3)">还没有数据包，点击右上方创建。</p>';
-    } else {
-      packs.forEach(function(p) {
-        html += '<div class="glass pack-card" id="card-'+p.id+'">';
-        html += '<button class="del-btn" title="删除" onclick="deletePack(event, \'' + p.id + '\')">×</button>';
-        html += '<a href="javascript:void(0)" onclick="enterPack(\'' + p.id + '\')" style="text-decoration:none; display:block; width:100%; height:100%;">';
-        html += '<div class="name">' + DD.esc(p.name) + '</div>';
-        html += '<div class="ns">' + p.namespace + ' · ' + DD.getVersion(p.versionIndex).label + '</div>';
-        html += '<div style="margin-top:12px; font-size:12px; color:var(--text-3);">' + p.files.length + ' 个文件</div>';
-        html += '</a></div>';
+      
+      if (!res.posts || res.posts.length === 0) {
+        list.innerHTML = '<p style="text-align:center; color:var(--text-3); padding:40px;">这个板块还没有帖子，快来发布第一个吧！</p>';
+        return;
+      }
+      
+      var html = "";
+      res.posts.forEach(function(p) {
+        var date = new Date(p.time).toLocaleString();
+        html += '<div class="post-card" onclick="openDetail(\'' + p.id + '\')">';
+        html += '  <div class="post-avatar">' + (p.avatar || '👤') + '</div>';
+        html += '  <div class="post-content">';
+        html += '    <div class="post-title">' + DD.esc(p.title) + '</div>';
+        html += '    <div class="post-meta"><span>' + DD.esc(p.author) + '</span><span>' + date + '</span><span>💬 ' + (p.replyCount || 0) + ' 回复</span></div>';
+        html += '  </div></div>';
       });
+      list.innerHTML = html;
+    } catch(e) { 
+      list.innerHTML = '<p style="color:red; text-align:center;">加载失败，请检查网络或 Cloudflare 配置。</p>'; 
     }
-    document.getElementById("list").innerHTML = html;
   }
 
-  window.enterPack = function(id) {
-    DD.setActiveId(id);
-    window.location.href = "workspace/recipe.html";
+  window.openPostModal = function() {
+    document.getElementById('postTitle').value = '';
+    document.getElementById('postContent').value = '';
+    document.getElementById('postType').value = currentTab;
+    document.getElementById('postModal').classList.add('open');
   };
 
-  window.deletePack = function(e, id) {
-    e.preventDefault(); e.stopPropagation();
-    if (!confirm("确定要彻底删除这个数据包吗？")) return;
-    var packs = DD.getPacks().filter(function(p) { return p.id !== id; });
-    DD.savePacks(packs);
-    if (DD.getActiveId() === id) localStorage.removeItem("dadatata_active");
-    renderList();
+  window.submitPost = async function() {
+    var type = document.getElementById('postType').value;
+    var title = document.getElementById('postTitle').value.trim();
+    var content = document.getElementById('postContent').value.trim();
+    if (!title || !content) return alert("标题和内容不能为空！");
+    
+    var btn = event.target; 
+    btn.disabled = true; 
+    btn.textContent = '发布中...';
+    
+    try {
+      var res = await fetch('/api/community/post', { 
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json' }, 
+        body: JSON.stringify({ type, title, content, author: currentUser.nick, avatar: currentUser.avatar || '👤' }) 
+      }).then(r => r.json());
+      
+      btn.disabled = false; 
+      btn.textContent = '发布';
+      
+      if (res.error) return alert(res.error);
+      
+      document.getElementById('postModal').classList.remove('open');
+      switchTab(type);
+    } catch(e) { 
+      btn.disabled = false; 
+      btn.textContent = '发布'; 
+      alert("发布失败，请检查网络。"); 
+    }
   };
+
+  window.openDetail = async function(id) {
+    currentPostId = id;
+    document.getElementById('detailTitle').textContent = '加载中...';
+    document.getElementById('detailContent').textContent = '';
+    document.getElementById('replyList').innerHTML = '';
+    document.getElementById('detailModal').classList.add('open');
+    
+    try {
+      var res = await fetch('/api/community/detail', { 
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json' }, 
+        body: JSON.stringify({ id }) 
+      }).then(r => r.json());
+      
+      if (res.error) return alert(res.error);
+      
+      // 获取帖子摘要信息（作者和时间）
+      var listRes = await fetch('/api/community/list', { 
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json' }, 
+        body: JSON.stringify({ type: 'all' }) 
+      }).then(r => r.json());
+      
+      var postInfo = listRes.posts.find(p => p.id === id);
+      if (postInfo) {
+        document.getElementById('detailTitle').textContent = postInfo.title;
+        document.getElementById('detailMeta').innerHTML = '<span>' + DD.esc(postInfo.author) + '</span> · <span>' + new Date(postInfo.time).toLocaleString() + '</span>';
+      }
+      
+      document.getElementById('detailContent').textContent = res.detail.content;
+      
+      var replies = res.detail.replies || [];
+      document.getElementById('replyCount').textContent = replies.length;
+      
+      var rHtml = "";
+      replies.forEach(function(r) {
+        rHtml += '<div class="reply-item">';
+        rHtml += '  <div class="reply-avatar">' + (r.avatar || '👤') + '</div>';
+        rHtml += '  <div class="reply-content">';
+        rHtml += '    <div style="font-weight:600; color:var(--text-2); font-size:12px;">' + DD.esc(r.author) + '</div>';
+        rHtml += '    <div style="white-space:pre-wrap;">' + DD.esc(r.content) + '</div>';
+        rHtml += '    <div class="reply-meta">' + new Date(r.time).toLocaleString() + '</div>';
+        rHtml += '  </div></div>';
+      });
+      document.getElementById('replyList').innerHTML = rHtml || '<p style="color:var(--text-3); font-size:12px;">暂无回复</p>';
+    } catch(e) { 
+      document.getElementById('detailTitle').textContent = '加载失败'; 
+    }
+  };
+
+  window.submitReply = async function() {
+    var content = document.getElementById('replyInput').value.trim();
+    if (!content) return alert("回复内容不能为空");
+    
+    var btn = event.target; 
+    btn.disabled = true; 
+    btn.textContent = '发送中...';
+    
+    try {
+      var res = await fetch('/api/community/reply', { 
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json' }, 
+        body: JSON.stringify({ id: currentPostId, content: content, author: currentUser.nick, avatar: currentUser.avatar || '👤' }) 
+      }).then(r => r.json());
+      
+      btn.disabled = false; 
+      btn.textContent = '发送回复';
+      
+      if (res.error) return alert(res.error);
+      
+      document.getElementById('replyInput').value = '';
+      openDetail(currentPostId); 
+      loadPosts();
+    } catch(e) { 
+      btn.disabled = false; 
+      btn.textContent = '发送回复'; 
+      alert("回复失败"); 
+    }
+  };
+
+  // 点击遮罩关闭弹窗
+  document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+    overlay.onclick = function(e) { 
+      if (e.target === overlay) overlay.classList.remove('open'); 
+    };
+  });
 </script>
 </body>
 </html>

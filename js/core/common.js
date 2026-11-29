@@ -126,19 +126,19 @@
   };
 
   // ==========================================
-  // 4. 工作区 UI 初始化
+  // 4. 工作区 UI 初始化 (指向 dashboard)
   // ==========================================
   DD.initWorkspace = function(currentTab) {
     var pack = DD.getActivePack();
     if (!pack) { 
-      alert("未找到活动数据包，请回主页重新创建。"); 
-      window.location.href = "../index.html"; 
+      alert("未找到活动数据包，请回工作台重新创建。"); 
+      window.location.href = "../dashboard.html"; 
       return false; 
     }
 
     var bc = document.getElementById("app-breadcrumb");
     if (bc) {
-      bc.innerHTML = '<a href="../index.html">主页</a> <span>/</span> <span class="cur">' + DD.esc(pack.name) + '</span> <span>/</span> <span class="cur">' + currentTab + '</span>';
+      bc.innerHTML = '<a href="../dashboard.html">工作台</a> <span>/</span> <span class="cur">' + DD.esc(pack.name) + '</span> <span>/</span> <span class="cur">' + currentTab + '</span>';
     }
 
     var nav = document.getElementById("app-sidebar");
@@ -183,7 +183,6 @@
     var path = "", content = "";
 
     if (kind === "function") {
-      // 去除多余的 .mcfunction 后缀
       var cleanName = fileName.replace(/\.mcfunction$/i, '');
       path = "data/" + pack.namespace + "/function/" + cleanName + ".mcfunction";
       content = dataObj;
@@ -197,7 +196,6 @@
       content = JSON.stringify(dataObj, null, 2);
     }
 
-    // 查重并覆盖
     var existingIdx = -1;
     for (var j=0; j<pack.files.length; j++) {
       if (pack.files[j].path === path) { existingIdx = j; break; }
@@ -209,7 +207,6 @@
       pack.files.push({ path: path, kind: kind, content: content });
     }
 
-    // 自动生成 load / tick 标签
     if (kind === "function" && (fileName === "load" || fileName === "tick")) {
       var tagPath = "data/minecraft/tags/function/" + fileName + ".json";
       var tagContent = JSON.stringify({ values: [pack.namespace + ":" + fileName] }, null, 2);
@@ -345,7 +342,7 @@
   });
 
   // ==========================================
-  // 9. 打包 ZIP 下载 (含二进制图片处理)
+  // 9. 打包 ZIP 下载
   // ==========================================
   DD.downloadZip = function() {
     var pack = DD.getActivePack(); if (!pack) return;
