@@ -16,12 +16,11 @@ export async function onRequest(context) {
     let body = {};
     if (request.method === "POST") body = await request.json();
 
-    // ======== 1. 账号系统 ========
+    // 1. 账号系统
     if (path === "/api/register") {
       const { eyg, nick, email, pass } = body;
       if (!eyg || !nick || !pass) return new Response(JSON.stringify({ error: "参数不全" }), { status: 400, headers });
       if (await env.USER_DB.get("user_" + eyg)) return new Response(JSON.stringify({ error: "该 EYG 号已被注册" }), { status: 400, headers });
-
       const avatars = ["🦊", "🐼", "🐯", "🦁", "🐸", "🐙", "🦄", "🐲", "👾", "🤖"];
       const avatar = avatars[Math.floor(Math.random() * avatars.length)];
       await env.USER_DB.put("user_" + eyg, JSON.stringify({ eyg, nick, email, pass, avatar }));
@@ -34,7 +33,6 @@ export async function onRequest(context) {
       if (!userStr) return new Response(JSON.stringify({ error: "用户不存在" }), { status: 400, headers });
       const user = JSON.parse(userStr);
       if (user.pass !== pass) return new Response(JSON.stringify({ error: "密码错误" }), { status: 400, headers });
-
       const { pass: _, ...safeUser } = user;
       return new Response(JSON.stringify({ msg: "登录成功", user: safeUser }), { status: 200, headers });
     }
@@ -45,7 +43,6 @@ export async function onRequest(context) {
       if (!userStr) return new Response(JSON.stringify({ error: "用户不存在" }), { status: 400, headers });
       const user = JSON.parse(userStr);
       if (user.nick !== nick) return new Response(JSON.stringify({ error: "昵称不匹配" }), { status: 400, headers });
-
       user.pass = newPass;
       await env.USER_DB.put("user_" + eyg, JSON.stringify(user));
       return new Response(JSON.stringify({ msg: "重置成功" }), { status: 200, headers });
@@ -64,11 +61,11 @@ export async function onRequest(context) {
     if (path === "/api/delete") {
       const { eyg } = body;
       await env.USER_DB.delete("user_" + eyg);
-      await env.USER_DB.delete("packs_" + eyg); // 连同数据包一起删
+      await env.USER_DB.delete("packs_" + eyg);
       return new Response(JSON.stringify({ msg: "账号已彻底删除" }), { status: 200, headers });
     }
 
-    // ======== 2. 数据包云同步 ========
+    // 2. 云同步
     if (path === "/api/get_packs") {
       const { eyg } = body;
       const packsStr = await env.USER_DB.get("packs_" + eyg);
@@ -81,31 +78,35 @@ export async function onRequest(context) {
       return new Response(JSON.stringify({ msg: "同步成功" }), { status: 200, headers });
     }
 
-    // ======== 3. 社区系统 ========
+    // 3. 社区系统 (支持附件)
     if (path === "/api/community/list") {
       const { type } = body;
       let postsStr = await env.USER_DB.get("community_posts");
       let posts = postsStr ? JSON.parse(postsStr) : [];
-      
-      if (type && type !== 'all') {
-        posts = posts.filter(p => p.type === type);
-      }
+      if (type && type !== 'all') posts = posts.filter(p => p.type === type);
       return new Response(JSON.stringify({ posts }), { status: 200, headers });
     }
 
     if (path === "/api/community/post") {
-      const { type, title, content, author, avatar } = body;
+      // attachedPack 用来存整个数据包的 JSON 数据
+      const { type, title, content, author, avatar, attachedPack } = body;
       if (!title || !content) return new Response(JSON.stringify({ error: "标题和内容不能为空" }), { status: 400, headers });
 
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      const newPost = { id, type, title, author, avatar, time: Date.now(), likes: 0, replyCount: 0 };
+      const newPost = { 
+        id, type, title, author, avatar, time: Date.now(), 
+        likes: 0, replyCount: 0,
+        hasAttachment: !!attachedPack,
+        attachName: attachedPack ? attachedPack.name : null
+      };
 
-      await env.USER_DB.put("post_" + id, JSON.stringify({ content, replies: [] }));
+      // 把正文、回复、附件全存进去
+      await env.USER_DB.put("post_" + id, JSON.stringify({ content, replies: [], attachedPack }));
 
       let postsStr = await env.USER_DB.get("community_posts");
       let posts = postsStr ? JSON.parse(postsStr) : [];
       posts.unshift(newPost);
-      if (posts.length > 500) posts = posts.slice(0, 500); // 防止KV溢出
+      if (posts.length > 500) posts = posts.slice(0, 500); 
       
       await env.USER_DB.put("community_posts", JSON.stringify(posts));
       return new Response(JSON.stringify({ msg: "发布成功", post: newPost }), { status: 200, headers });
